@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bookmark,
   Cpu,
@@ -45,13 +45,25 @@ export function FlipPassCard({
   onSelectTag,
 }: FlipPassCardProps) {
   const [flipped, setFlipped] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!flipped) return;
+    const onOutside = (e: PointerEvent) => {
+      if (cardRef.current && !cardRef.current.contains(e.target as Node)) {
+        setFlipped(false);
+      }
+    };
+    document.addEventListener("pointerdown", onOutside);
+    return () => document.removeEventListener("pointerdown", onOutside);
+  }, [flipped]);
 
   const initials = (card.author_avatar || card.author_name.slice(0, 1) || "R").toUpperCase();
   const timeText = formatElapsed(card.elapsed_ms);
   const p = card.cutout_params;
 
   return (
-    <article className="flip-scene">
+    <article ref={cardRef} className="flip-scene">
       <div className={`flip-inner ${flipped ? "is-flipped" : ""}`}>
         {/* FRONT FACE: 银行卡 / VPN 月卡正面的视觉美学 */}
         <div
@@ -188,10 +200,15 @@ export function FlipPassCard({
           </div>
         </div>
 
-        {/* BACK FACE: 银行卡/月卡背面的完整跑分、机型与抠图参数 */}
+        {/* BACK FACE: 银行卡/月卡背面的完整跑分、机型与抠图参数（点击空白处即可翻回正面） */}
         <div
           aria-hidden={!flipped}
-          className={`flip-back pass-card-shell flex flex-col justify-between overflow-hidden rounded-[var(--radius)] ${
+          onClick={(e) => {
+            if (!(e.target as HTMLElement).closest("button, a")) {
+              setFlipped(false);
+            }
+          }}
+          className={`flip-back pass-card-shell flex cursor-pointer flex-col justify-between overflow-hidden rounded-[var(--radius)] ${
             flipped ? "" : "pointer-events-none"
           }`}
         >
