@@ -60,7 +60,7 @@ html, body {
 
 .flip-face {
   position: relative;
-  transform: rotateY(0deg);
+  transform: none;
   z-index: 2;
 }
 
@@ -78,7 +78,7 @@ html, body {
 }
 
 .flip-scene.is-flipped .flip-back {
-  transform: rotateY(0deg);
+  transform: none;
   z-index: 2;
   pointer-events: auto;
 }
