@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import postgres from "postgres";
+import { memoDelete, memoOnce } from "./memo";
 
 export interface MojiAuthBindings {
   MOJI_SOCIAL_HYPERDRIVE?: Hyperdrive;
@@ -127,21 +128,23 @@ export async function getMojiUser(
   const now = nowSec();
   const tokenHash = await sha256(token);
   try {
-    return await withSql(env.MOJI_SOCIAL_HYPERDRIVE, async (sql) => {
-      const rows = await sql<PublicUser[]>`
-        SELECT u.id, u.username
-        FROM moji_social.social_sessions s
-        JOIN moji_social.social_users u ON u.id = s.user_id
-        WHERE s.token_hash = ${tokenHash}
-          AND s.expires_at > ${now}
-          AND NOT EXISTS (
-            SELECT 1 FROM moji_social.moji_social_user_bans b
-            WHERE b.user_id = u.id
-              AND (b.expires_at IS NULL OR b.expires_at > ${now})
-          )
-        LIMIT 1
-      `;
-      return rows[0] ?? null;
+    return await memoOnce(`sess:${tokenHash}`, 60, async () => {
+      return await withSql(env.MOJI_SOCIAL_HYPERDRIVE, async (sql) => {
+        const rows = await sql<PublicUser[]>`
+          SELECT u.id, u.username
+          FROM moji_social.social_sessions s
+          JOIN moji_social.social_users u ON u.id = s.user_id
+          WHERE s.token_hash = ${tokenHash}
+            AND s.expires_at > ${now}
+            AND NOT EXISTS (
+              SELECT 1 FROM moji_social.moji_social_user_bans b
+              WHERE b.user_id = u.id
+                AND (b.expires_at IS NULL OR b.expires_at > ${now})
+            )
+          LIMIT 1
+        `;
+        return rows[0] ?? null;
+      });
     });
   } catch {
     return null;
@@ -296,6 +299,7 @@ export function createMojiAuthRoutes() {
     const token = extractSessionToken(c.req.header("Cookie"));
     if (token && c.env.MOJI_SOCIAL_HYPERDRIVE) {
       const tokenHash = await sha256(token);
+      memoDelete(`sess:${tokenHash}`);
       await withSql(c.env.MOJI_SOCIAL_HYPERDRIVE, async (sql) => {
         await sql`DELETE FROM moji_social.social_sessions WHERE token_hash = ${tokenHash}`;
       }).catch(() => {});

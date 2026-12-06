@@ -227,8 +227,7 @@ export async function fetchCards(params: {
 
   try {
     const res = await fetch(`/api/cards?${qs.toString()}`, {
-      credentials: "include",
-      headers: { "X-Client-Id": getClientId() },
+      credentials: "omit",
     });
     if (res.ok) {
       const data = (await res.json()) as { ok: boolean; items: CardItem[] };
