@@ -1,9 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Upload, X } from "lucide-react";
 import type { BackdropStyle, CreateCardReq } from "../../shared/schema";
+import { compressImageToWebp, detectBrowserDevice } from "../lib/device";
+import type { AuthUser } from "./AuthModal";
 
 interface PublishModalProps {
   open: boolean;
+  currentUser?: AuthUser | null;
   initialImage?: string;
   initialModel?: string;
   initialResolution?: string;
@@ -36,6 +39,7 @@ const BACKDROPS: { id: BackdropStyle; label: string }[] = [
 
 export function PublishModal({
   open,
+  currentUser,
   initialImage = "",
   initialModel = "silueta",
   initialResolution = "1024×1024",
@@ -44,11 +48,11 @@ export function PublishModal({
   onSubmit,
 }: PublishModalProps) {
   const [title, setTitle] = useState("");
-  const [author, setAuthor] = useState("lilyco42");
+  const [author, setAuthor] = useState(currentUser?.username || "lilyco42");
   const [description, setDescription] = useState("");
   const [tagsRaw, setTagsRaw] = useState("二次元, 发丝抠图, 离线AI");
   const [modelId, setModelId] = useState(initialModel);
-  const [deviceModel, setDeviceModel] = useState("vivo V2230A (ARM64)");
+  const [deviceModel, setDeviceModel] = useState("正在自动识别设备…");
   const [elapsedMs, setElapsedMs] = useState(initialElapsedMs || 1200);
   const [backdrop, setBackdrop] = useState<BackdropStyle>("comic");
   const [imageBase64, setImageBase64] = useState(initialImage);
@@ -56,19 +60,33 @@ export function PublishModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    let active = true;
+    detectBrowserDevice().then((detected) => {
+      if (active) setDeviceModel(detected);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (currentUser?.username) {
+      setAuthor(currentUser.username);
+    }
+  }, [currentUser]);
+
   if (!open) return null;
 
-  const handleFile = (file: File | undefined) => {
+  const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result || "");
+    try {
+      const { dataUrl, resolution: res } = await compressImageToWebp(file);
       setImageBase64(dataUrl);
-      const img = new Image();
-      img.onload = () => setResolution(`${img.naturalWidth}×${img.naturalHeight}`);
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
+      setResolution(res);
+    } catch {
+      setError("图片读取或压缩失败，请重试");
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {

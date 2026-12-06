@@ -8,8 +8,9 @@ import {
   type CardItem,
   type CommentItem,
 } from "../../shared/schema";
+import { createMojiAuthRoutes, type MojiAuthBindings } from "./_lib/moji-auth";
 
-interface Env {
+interface Env extends MojiAuthBindings {
   DB: D1Database;
   MEDIA: R2Bucket;
 }
@@ -185,6 +186,8 @@ function filterCards(
 }
 
 app.get("/health", (c) => c.json({ ok: true, service: "cutout-gallery" }));
+
+app.route("/auth", createMojiAuthRoutes());
 
 app.get("/cards", async (c) => {
   const clientId = parseClientId(c.req.header("X-Client-Id"));

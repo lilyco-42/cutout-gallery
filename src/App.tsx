@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bookmark, Flame, Moon, Plus, Scale, Search, Sparkles, Sun } from "lucide-react";
+import { Bookmark, Flame, LogIn, LogOut, Moon, Plus, Scale, Search, Sparkles, Sun, User } from "lucide-react";
 import type { CardItem, CreateCardReq } from "../shared/schema";
 import { fetchCards, publishCard, toggleBookmark, toggleLike } from "./lib/api";
 import { FlipPassCard } from "./components/FlipPassCard";
 import { PublishModal } from "./components/PublishModal";
 import { CommentDrawer } from "./components/CommentDrawer";
 import { CompareModal } from "./components/CompareModal";
+import { AuthModal, type AuthUser } from "./components/AuthModal";
 
 const HOT_TAGS = ["二次元", "发丝抠图", "电商主图", "漫画风", "手机离线", "透明PNG", "BiRefNet"];
 
@@ -21,6 +22,22 @@ export default function App() {
   const [commentCard, setCommentCard] = useState<CardItem | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/session", { credentials: "include" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ ok?: boolean; user?: AuthUser | null }>) : null))
+      .then((d) => {
+        if (d?.ok && d.user) setCurrentUser(d.user);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
+    setCurrentUser(null);
+  };
 
   const load = useCallback(async () => {
     const res = await fetchCards({
@@ -138,6 +155,29 @@ export default function App() {
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+            {currentUser ? (
+              <div className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 text-xs font-semibold text-[var(--foreground)]">
+                <User className="h-3.5 w-3.5 text-[var(--primary)]" />
+                <span className="max-w-[96px] truncate">{currentUser.username}</span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="退出登录"
+                  className="ml-0.5 rounded p-0.5 text-[var(--muted-foreground)] hover:text-[var(--rose)]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthOpen(true)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                登录
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setPublishOpen(true)}
@@ -273,8 +313,14 @@ export default function App() {
       />
       <PublishModal
         open={publishOpen}
+        currentUser={currentUser}
         onClose={() => setPublishOpen(false)}
         onSubmit={handlePublish}
+      />
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onSuccess={(user) => setCurrentUser(user)}
       />
       <CommentDrawer
         card={commentCard}

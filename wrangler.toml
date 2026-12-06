@@ -1,5 +1,6 @@
 name = "cutout-gallery"
 compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "dist"
 
 [[d1_databases]]
@@ -10,3 +11,8 @@ database_id = "7ca27054-a23b-4103-b4ad-f862a3445a4c"
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "cutout-gallery-media"
+
+# Shared Supabase Postgres (moji_social schema) via Cloudflare Hyperdrive
+[[hyperdrive]]
+binding = "MOJI_SOCIAL_HYPERDRIVE"
+id = "fc8bd3c8e5094108942363e896ba25ae"
