@@ -44,55 +44,43 @@ html, body {
   overflow-x: hidden;
 }
 
-/* 3D Bank-Card / VPN-Pass Flip System (GPU-composited, Chromium/Safari safe) */
+/* 3D Bank-Card / VPN-Pass Flip System (direct-face rotation: zero preserve-3d hit-test bugs) */
 .flip-scene {
+  position: relative;
   perspective: 1200px;
 }
 
-.flip-inner {
-  position: relative;
-  width: 100%;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+.flip-face,
+.flip-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
-}
-
-.flip-inner.is-flipped {
-  transform: rotateY(180deg);
 }
 
 .flip-face {
   position: relative;
-  transform: rotateY(0deg) translateZ(1px);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  transform: rotateY(0deg);
   z-index: 2;
 }
 
 .flip-back {
   position: absolute;
   inset: 0;
-  transform: rotateY(180deg) translateZ(1px);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  transform: rotateY(-180deg);
   z-index: 1;
 }
 
-.flip-inner.is-flipped .flip-face {
+.flip-scene.is-flipped .flip-face {
+  transform: rotateY(180deg);
   z-index: 1;
-  visibility: hidden;
-  transition: visibility 0s linear 0.24s;
+  pointer-events: none;
 }
 
-.flip-inner.is-flipped .flip-back {
-  z-index: 3;
-  visibility: visible;
-}
-
-.flip-inner:not(.is-flipped) .flip-back {
-  visibility: hidden;
-  transition: visibility 0s linear 0.24s;
+.flip-scene.is-flipped .flip-back {
+  transform: rotateY(0deg);
+  z-index: 2;
+  pointer-events: auto;
 }
 
 /* VPN 月卡 / 银行卡光泽边框 */
