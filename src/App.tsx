@@ -35,6 +35,7 @@ const HOT_TAGS = ["二次元", "发丝抠图", "电商主图", "漫画风", "手
 
 export default function App() {
   const [cards, setCards] = useState<CardItem[]>(() => readCachedCloudCards());
+  const [loading, setLoading] = useState<boolean>(() => readCachedCloudCards().length === 0);
   const [mode, setMode] = useState<"cloud" | "local">("cloud");
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState("");
@@ -63,20 +64,24 @@ export default function App() {
   };
 
   const load = useCallback(async () => {
-    const res = await fetchCards({
-      q: query.trim() || undefined,
-      tag: activeTag || undefined,
-      sort,
-      bookmarked: onlyBookmarked,
-    });
-    setCards(res.items);
-    setMode(res.mode);
-    if (res.mode === "cloud" && !query.trim() && !activeTag && !onlyBookmarked && sort === "latest") {
-      try {
-        localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify(res.items.slice(0, 24)));
-      } catch {
-        // ignore quota errors
+    try {
+      const res = await fetchCards({
+        q: query.trim() || undefined,
+        tag: activeTag || undefined,
+        sort,
+        bookmarked: onlyBookmarked,
+      });
+      setCards(res.items);
+      setMode(res.mode);
+      if (res.mode === "cloud" && !query.trim() && !activeTag && !onlyBookmarked && sort === "latest") {
+        try {
+          localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify(res.items.slice(0, 24)));
+        } catch {
+          // ignore quota errors
+        }
       }
+    } finally {
+      setLoading(false);
     }
   }, [query, activeTag, sort, onlyBookmarked]);
 
@@ -291,7 +296,16 @@ export default function App() {
 
       {/* Pinterest Masonry Grid of 3D Flip Pass Cards */}
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {cards.length === 0 ? (
+        {loading && cards.length === 0 ? (
+          <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="pass-card-shell h-[410px] animate-pulse rounded-[var(--radius)]"
+              />
+            ))}
+          </div>
+        ) : cards.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--border)] py-16 text-center">
             <p className="text-sm text-[var(--muted-foreground)]">
               当前筛选下暂无作品卡，点击右上角「发布作品卡」创建第一张吧！
@@ -299,11 +313,10 @@ export default function App() {
           </div>
         ) : (
           <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {cards.map((card, idx) => (
+            {cards.map((card) => (
               <FlipPassCard
                 key={card.id}
                 card={card}
-                priority={idx < 4}
                 compared={compareIds.includes(card.id)}
                 onToggleCompare={handleToggleCompare}
                 onLike={handleLike}

@@ -1,5 +1,3 @@
-/
-  Link: </api/cards?sort=latest>; rel=preload; as=fetch; crossorigin
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /api/media/*
