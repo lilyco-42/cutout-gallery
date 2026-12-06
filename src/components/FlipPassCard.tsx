@@ -51,13 +51,14 @@ export function FlipPassCard({
   const p = card.cutout_params;
 
   return (
-    <article className="flip-scene mb-5 break-inside-avoid">
+    <article className="flip-scene">
       <div className={`flip-inner ${flipped ? "is-flipped" : ""}`}>
         {/* FRONT FACE: 银行卡 / VPN 月卡正面的视觉美学 */}
         <div
+          aria-hidden={flipped}
           className={`flip-face pass-card-shell relative overflow-hidden rounded-[var(--radius)] ${
             compared ? "ring-2 ring-[var(--primary)]" : ""
-          }`}
+          } ${flipped ? "pointer-events-none" : ""}`}
         >
           <div className="pass-sheen pointer-events-none absolute inset-0 z-10" />
 
@@ -114,13 +115,14 @@ export function FlipPassCard({
               src={card.image_url}
               alt={card.title}
               loading="lazy"
-              className="mx-auto max-h-[380px] w-full object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)] transition duration-300 hover:scale-[1.02]"
+              decoding="async"
+              className="mx-auto h-[290px] w-full object-contain transition-transform duration-200 hover:scale-[1.02]"
             />
             <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-center justify-between gap-1.5">
-              <span className="truncate rounded-full bg-black/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300 backdrop-blur-sm">
+              <span className="truncate rounded-full bg-black/75 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
                 {card.model_id} · {timeText}
               </span>
-              <span className="shrink-0 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">
+              <span className="shrink-0 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-medium text-white/95">
                 翻面 ↻
               </span>
             </div>
@@ -187,7 +189,12 @@ export function FlipPassCard({
         </div>
 
         {/* BACK FACE: 银行卡/月卡背面的完整跑分、机型与抠图参数 */}
-        <div className="flip-back pass-card-shell flex flex-col justify-between overflow-hidden rounded-[var(--radius)]">
+        <div
+          aria-hidden={!flipped}
+          className={`flip-back pass-card-shell flex flex-col justify-between overflow-hidden rounded-[var(--radius)] ${
+            flipped ? "" : "pointer-events-none"
+          }`}
+        >
           <div className="overflow-y-auto">
             <div className="flex items-center justify-between bg-black/80 px-3.5 py-2.5 text-white">
               <div className="flex items-center gap-1.5 font-mono text-[11px] tracking-wider text-sky-300">

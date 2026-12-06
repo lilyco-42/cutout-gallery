@@ -44,16 +44,18 @@ html, body {
   overflow-x: hidden;
 }
 
-/* 3D Bank-Card / VPN-Pass Flip System */
+/* 3D Bank-Card / VPN-Pass Flip System (GPU-composited, Chromium/Safari safe) */
 .flip-scene {
-  perspective: 1400px;
+  perspective: 1200px;
 }
 
 .flip-inner {
   position: relative;
   width: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .flip-inner.is-flipped {
@@ -61,6 +63,8 @@ html, body {
 }
 
 .flip-face {
+  position: relative;
+  transform: rotateY(0deg);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }

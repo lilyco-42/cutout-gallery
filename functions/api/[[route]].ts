@@ -118,6 +118,16 @@ function rowToCard(
 }
 
 const R2_STATE_KEY = "db/state.json";
+const D1_COOLDOWN_MS = 5 * 60 * 1000;
+let d1SkipUntil = 0;
+
+function canTryD1(): boolean {
+  return Date.now() >= d1SkipUntil;
+}
+
+function markD1Unavailable(): void {
+  d1SkipUntil = Date.now() + D1_COOLDOWN_MS;
+}
 
 interface R2State {
   cards: CardItem[];
@@ -185,37 +195,40 @@ app.get("/cards", async (c) => {
   const sort = popular ? "likes_count DESC, created_at DESC" : "created_at DESC";
   const onlyBookmarked = c.req.query("bookmarked") === "1";
 
-  try {
-    const [{ results: rows }, { results: likes }, { results: marks }] = await Promise.all([
-      c.env.DB.prepare(`SELECT * FROM cards ORDER BY ${sort} LIMIT 80`).all<CardRow>(),
-      c.env.DB.prepare("SELECT card_id FROM card_likes WHERE client_id = ?")
-        .bind(clientId)
-        .all<{ card_id: string }>(),
-      c.env.DB.prepare("SELECT card_id FROM card_bookmarks WHERE client_id = ?")
-        .bind(clientId)
-        .all<{ card_id: string }>(),
-    ]);
+  if (canTryD1()) {
+    try {
+      const [{ results: rows }, { results: likes }, { results: marks }] = await Promise.all([
+        c.env.DB.prepare(`SELECT * FROM cards ORDER BY ${sort} LIMIT 80`).all<CardRow>(),
+        c.env.DB.prepare("SELECT card_id FROM card_likes WHERE client_id = ?")
+          .bind(clientId)
+          .all<{ card_id: string }>(),
+        c.env.DB.prepare("SELECT card_id FROM card_bookmarks WHERE client_id = ?")
+          .bind(clientId)
+          .all<{ card_id: string }>(),
+      ]);
 
-    const likedSet = new Set((likes || []).map((r) => r.card_id));
-    const markSet = new Set((marks || []).map((r) => r.card_id));
-    const items = filterCards(
-      (rows || []).map((r) => rowToCard(r, likedSet, markSet)),
-      { q, tag, model, onlyBookmarked, popular },
-    );
-    return c.json({ ok: true, items, storage: "d1" });
-  } catch {
-    const st = await loadR2State(c.env.MEDIA);
-    const hydrated = st.cards.map((card) => ({
-      ...card,
-      liked: (st.likes[card.id] || []).includes(clientId),
-      bookmarked: (st.bookmarks[card.id] || []).includes(clientId),
-    }));
-    return c.json({
-      ok: true,
-      items: filterCards(hydrated, { q, tag, model, onlyBookmarked, popular }),
-      storage: "r2",
-    });
+      const likedSet = new Set((likes || []).map((r) => r.card_id));
+      const markSet = new Set((marks || []).map((r) => r.card_id));
+      const items = filterCards(
+        (rows || []).map((r) => rowToCard(r, likedSet, markSet)),
+        { q, tag, model, onlyBookmarked, popular },
+      );
+      return c.json({ ok: true, items, storage: "d1" });
+    } catch {
+      markD1Unavailable();
+    }
   }
+  const st = await loadR2State(c.env.MEDIA);
+  const hydrated = st.cards.map((card) => ({
+    ...card,
+    liked: (st.likes[card.id] || []).includes(clientId),
+    bookmarked: (st.bookmarks[card.id] || []).includes(clientId),
+  }));
+  return c.json({
+    ok: true,
+    items: filterCards(hydrated, { q, tag, model, onlyBookmarked, popular }),
+    storage: "r2",
+  });
 });
 
 app.post("/cards", async (c) => {
