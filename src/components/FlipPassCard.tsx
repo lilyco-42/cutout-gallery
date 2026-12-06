@@ -38,7 +38,6 @@ export function formatElapsed(ms: number): string {
 
 export function FlipPassCard({
   card,
-  priority = false,
   compared,
   onToggleCompare,
   onLike,
@@ -47,6 +46,7 @@ export function FlipPassCard({
   onSelectTag,
 }: FlipPassCardProps) {
   const [flipped, setFlipped] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -128,13 +128,19 @@ export function FlipPassCard({
             }}
             className={`relative cursor-pointer overflow-hidden px-3 py-4 ${BACKDROP_CLASS[card.backdrop]}`}
           >
+            {!imgLoaded && (
+              <div className="pointer-events-none absolute inset-3 animate-pulse rounded-xl bg-white/10" />
+            )}
             <img
               src={card.image_url}
               alt={card.title}
-              loading={priority ? "eager" : "lazy"}
-              fetchPriority={priority ? "high" : "auto"}
+              loading="lazy"
+              fetchPriority="low"
               decoding="async"
-              className="mx-auto h-[290px] w-full object-contain transition-transform duration-200 hover:scale-[1.02]"
+              onLoad={() => setImgLoaded(true)}
+              className={`mx-auto h-[290px] w-full object-contain transition-opacity duration-300 ${
+                imgLoaded ? "opacity-100" : "opacity-0"
+              }`}
             />
             <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-center justify-between gap-1.5">
               <span className="truncate rounded-full bg-black/75 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
