@@ -5,7 +5,7 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "cutout-gallery"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "7ca27054-a23b-4103-b4ad-f862a3445a4c"
 
 [[r2_buckets]]
 binding = "MEDIA"
