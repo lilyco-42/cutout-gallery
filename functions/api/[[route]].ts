@@ -117,6 +117,63 @@ function rowToCard(
   };
 }
 
+const R2_STATE_KEY = "db/state.json";
+
+interface R2State {
+  cards: CardItem[];
+  likes: Record<string, string[]>;
+  bookmarks: Record<string, string[]>;
+  comments: Record<string, CommentItem[]>;
+}
+
+async function loadR2State(bucket: R2Bucket): Promise<R2State> {
+  const obj = await bucket.get(R2_STATE_KEY);
+  if (!obj) {
+    return { cards: [], likes: {}, bookmarks: {}, comments: {} };
+  }
+  try {
+    const data = (await obj.json()) as Partial<R2State>;
+    return {
+      cards: Array.isArray(data.cards) ? data.cards : [],
+      likes: data.likes && typeof data.likes === "object" ? data.likes : {},
+      bookmarks: data.bookmarks && typeof data.bookmarks === "object" ? data.bookmarks : {},
+      comments: data.comments && typeof data.comments === "object" ? data.comments : {},
+    };
+  } catch {
+    return { cards: [], likes: {}, bookmarks: {}, comments: {} };
+  }
+}
+
+async function saveR2State(bucket: R2Bucket, state: R2State): Promise<void> {
+  await bucket.put(R2_STATE_KEY, JSON.stringify(state), {
+    httpMetadata: { contentType: "application/json" },
+  });
+}
+
+function filterCards(
+  items: CardItem[],
+  opts: { q: string; tag: string; model: string; onlyBookmarked: boolean; popular: boolean },
+): CardItem[] {
+  let out = items.slice();
+  if (opts.onlyBookmarked) out = out.filter((i) => i.bookmarked);
+  if (opts.model) out = out.filter((i) => i.model_id === opts.model);
+  if (opts.tag) out = out.filter((i) => i.tags.includes(opts.tag));
+  if (opts.q) {
+    out = out.filter(
+      (i) =>
+        i.title.toLowerCase().includes(opts.q) ||
+        i.author_name.toLowerCase().includes(opts.q) ||
+        i.description.toLowerCase().includes(opts.q) ||
+        i.device_model.toLowerCase().includes(opts.q) ||
+        i.tags.some((t) => t.toLowerCase().includes(opts.q)),
+    );
+  }
+  out.sort((a, b) =>
+    opts.popular ? b.likes_count - a.likes_count || b.created_at - a.created_at : b.created_at - a.created_at,
+  );
+  return out.slice(0, 80);
+}
+
 app.get("/health", (c) => c.json({ ok: true, service: "cutout-gallery" }));
 
 app.get("/cards", async (c) => {
@@ -124,36 +181,41 @@ app.get("/cards", async (c) => {
   const q = (c.req.query("q") || "").trim().toLowerCase();
   const tag = (c.req.query("tag") || "").trim();
   const model = (c.req.query("model") || "").trim();
-  const sort = c.req.query("sort") === "popular" ? "likes_count DESC, created_at DESC" : "created_at DESC";
+  const popular = c.req.query("sort") === "popular";
+  const sort = popular ? "likes_count DESC, created_at DESC" : "created_at DESC";
   const onlyBookmarked = c.req.query("bookmarked") === "1";
 
-  const [{ results: rows }, { results: likes }, { results: marks }] = await Promise.all([
-    c.env.DB.prepare(`SELECT * FROM cards ORDER BY ${sort} LIMIT 80`).all<CardRow>(),
-    c.env.DB.prepare("SELECT card_id FROM card_likes WHERE client_id = ?")
-      .bind(clientId)
-      .all<{ card_id: string }>(),
-    c.env.DB.prepare("SELECT card_id FROM card_bookmarks WHERE client_id = ?")
-      .bind(clientId)
-      .all<{ card_id: string }>(),
-  ]);
+  try {
+    const [{ results: rows }, { results: likes }, { results: marks }] = await Promise.all([
+      c.env.DB.prepare(`SELECT * FROM cards ORDER BY ${sort} LIMIT 80`).all<CardRow>(),
+      c.env.DB.prepare("SELECT card_id FROM card_likes WHERE client_id = ?")
+        .bind(clientId)
+        .all<{ card_id: string }>(),
+      c.env.DB.prepare("SELECT card_id FROM card_bookmarks WHERE client_id = ?")
+        .bind(clientId)
+        .all<{ card_id: string }>(),
+    ]);
 
-  const likedSet = new Set((likes || []).map((r) => r.card_id));
-  const markSet = new Set((marks || []).map((r) => r.card_id));
-
-  let items = (rows || []).map((r) => rowToCard(r, likedSet, markSet));
-  if (onlyBookmarked) items = items.filter((i) => i.bookmarked);
-  if (model) items = items.filter((i) => i.model_id === model);
-  if (tag) items = items.filter((i) => i.tags.includes(tag));
-  if (q) {
-    items = items.filter(
-      (i) =>
-        i.title.toLowerCase().includes(q) ||
-        i.author_name.toLowerCase().includes(q) ||
-        i.description.toLowerCase().includes(q) ||
-        i.tags.some((t) => t.toLowerCase().includes(q)),
+    const likedSet = new Set((likes || []).map((r) => r.card_id));
+    const markSet = new Set((marks || []).map((r) => r.card_id));
+    const items = filterCards(
+      (rows || []).map((r) => rowToCard(r, likedSet, markSet)),
+      { q, tag, model, onlyBookmarked, popular },
     );
+    return c.json({ ok: true, items, storage: "d1" });
+  } catch {
+    const st = await loadR2State(c.env.MEDIA);
+    const hydrated = st.cards.map((card) => ({
+      ...card,
+      liked: (st.likes[card.id] || []).includes(clientId),
+      bookmarked: (st.bookmarks[card.id] || []).includes(clientId),
+    }));
+    return c.json({
+      ok: true,
+      items: filterCards(hydrated, { q, tag, model, onlyBookmarked, popular }),
+      storage: "r2",
+    });
   }
-  return c.json({ ok: true, items });
 });
 
 app.post("/cards", async (c) => {
@@ -181,30 +243,6 @@ app.post("/cards", async (c) => {
 
   const now = Date.now();
   const imageUrl = `/api/media/${key}`;
-  await c.env.DB.prepare(
-    `INSERT INTO cards
-      (id, serial_no, title, description, author_name, author_avatar, image_url, backdrop, model_id, device_model, resolution, elapsed_ms, cutout_params_json, tags_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      serialNo,
-      input.title,
-      input.description,
-      input.author_name,
-      input.author_avatar,
-      imageUrl,
-      input.backdrop,
-      input.model_id,
-      input.device_model,
-      input.resolution,
-      input.elapsed_ms,
-      JSON.stringify(input.cutout_params),
-      JSON.stringify(input.tags),
-      now,
-    )
-    .run();
-
   const item: CardItem = {
     id,
     serial_no: serialNo,
@@ -227,6 +265,36 @@ app.post("/cards", async (c) => {
     bookmarked: false,
     created_at: now,
   };
+
+  try {
+    await c.env.DB.prepare(
+      `INSERT INTO cards
+        (id, serial_no, title, description, author_name, author_avatar, image_url, backdrop, model_id, device_model, resolution, elapsed_ms, cutout_params_json, tags_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        id,
+        serialNo,
+        input.title,
+        input.description,
+        input.author_name,
+        input.author_avatar,
+        imageUrl,
+        input.backdrop,
+        input.model_id,
+        input.device_model,
+        input.resolution,
+        input.elapsed_ms,
+        JSON.stringify(input.cutout_params),
+        JSON.stringify(input.tags),
+        now,
+      )
+      .run();
+  } catch {
+    const st = await loadR2State(c.env.MEDIA);
+    st.cards.unshift(item);
+    await saveR2State(c.env.MEDIA, st);
+  }
   return c.json({ ok: true, item }, 201);
 });
 
@@ -244,83 +312,110 @@ app.get("/media/*", async (c) => {
 app.post("/cards/:id/like", async (c) => {
   const id = c.req.param("id");
   const clientId = parseClientId(c.req.header("X-Client-Id"));
-  const exists = await c.env.DB.prepare(
-    "SELECT 1 FROM card_likes WHERE card_id = ? AND client_id = ?",
-  )
-    .bind(id, clientId)
-    .first();
+  try {
+    const exists = await c.env.DB.prepare(
+      "SELECT 1 FROM card_likes WHERE card_id = ? AND client_id = ?",
+    )
+      .bind(id, clientId)
+      .first();
 
-  if (exists) {
-    await c.env.DB.batch([
-      c.env.DB.prepare("DELETE FROM card_likes WHERE card_id = ? AND client_id = ?").bind(
-        id,
-        clientId,
-      ),
-      c.env.DB.prepare(
-        "UPDATE cards SET likes_count = MAX(0, likes_count - 1) WHERE id = ?",
-      ).bind(id),
-    ]);
-  } else {
-    await c.env.DB.batch([
-      c.env.DB.prepare(
-        "INSERT OR IGNORE INTO card_likes (card_id, client_id, created_at) VALUES (?, ?, ?)",
-      ).bind(id, clientId, Date.now()),
-      c.env.DB.prepare("UPDATE cards SET likes_count = likes_count + 1 WHERE id = ?").bind(id),
-    ]);
+    if (exists) {
+      await c.env.DB.batch([
+        c.env.DB.prepare("DELETE FROM card_likes WHERE card_id = ? AND client_id = ?").bind(
+          id,
+          clientId,
+        ),
+        c.env.DB.prepare(
+          "UPDATE cards SET likes_count = MAX(0, likes_count - 1) WHERE id = ?",
+        ).bind(id),
+      ]);
+    } else {
+      await c.env.DB.batch([
+        c.env.DB.prepare(
+          "INSERT OR IGNORE INTO card_likes (card_id, client_id, created_at) VALUES (?, ?, ?)",
+        ).bind(id, clientId, Date.now()),
+        c.env.DB.prepare("UPDATE cards SET likes_count = likes_count + 1 WHERE id = ?").bind(id),
+      ]);
+    }
+    const row = await c.env.DB.prepare("SELECT likes_count FROM cards WHERE id = ?")
+      .bind(id)
+      .first<{ likes_count: number }>();
+    return c.json({ ok: true, liked: !exists, likes_count: row?.likes_count ?? 0 });
+  } catch {
+    const st = await loadR2State(c.env.MEDIA);
+    const list = st.likes[id] || [];
+    const has = list.includes(clientId);
+    st.likes[id] = has ? list.filter((x) => x !== clientId) : [...list, clientId];
+    const card = st.cards.find((x) => x.id === id);
+    if (card) card.likes_count = st.likes[id].length;
+    await saveR2State(c.env.MEDIA, st);
+    return c.json({ ok: true, liked: !has, likes_count: st.likes[id].length });
   }
-  const row = await c.env.DB.prepare("SELECT likes_count FROM cards WHERE id = ?")
-    .bind(id)
-    .first<{ likes_count: number }>();
-  return c.json({ ok: true, liked: !exists, likes_count: row?.likes_count ?? 0 });
 });
 
 app.post("/cards/:id/bookmark", async (c) => {
   const id = c.req.param("id");
   const clientId = parseClientId(c.req.header("X-Client-Id"));
-  const exists = await c.env.DB.prepare(
-    "SELECT 1 FROM card_bookmarks WHERE card_id = ? AND client_id = ?",
-  )
-    .bind(id, clientId)
-    .first();
+  try {
+    const exists = await c.env.DB.prepare(
+      "SELECT 1 FROM card_bookmarks WHERE card_id = ? AND client_id = ?",
+    )
+      .bind(id, clientId)
+      .first();
 
-  if (exists) {
-    await c.env.DB.batch([
-      c.env.DB.prepare("DELETE FROM card_bookmarks WHERE card_id = ? AND client_id = ?").bind(
-        id,
-        clientId,
-      ),
-      c.env.DB.prepare(
-        "UPDATE cards SET bookmarks_count = MAX(0, bookmarks_count - 1) WHERE id = ?",
-      ).bind(id),
-    ]);
-  } else {
-    await c.env.DB.batch([
-      c.env.DB.prepare(
-        "INSERT OR IGNORE INTO card_bookmarks (card_id, client_id, created_at) VALUES (?, ?, ?)",
-      ).bind(id, clientId, Date.now()),
-      c.env.DB.prepare(
-        "UPDATE cards SET bookmarks_count = bookmarks_count + 1 WHERE id = ?",
-      ).bind(id),
-    ]);
+    if (exists) {
+      await c.env.DB.batch([
+        c.env.DB.prepare("DELETE FROM card_bookmarks WHERE card_id = ? AND client_id = ?").bind(
+          id,
+          clientId,
+        ),
+        c.env.DB.prepare(
+          "UPDATE cards SET bookmarks_count = MAX(0, bookmarks_count - 1) WHERE id = ?",
+        ).bind(id),
+      ]);
+    } else {
+      await c.env.DB.batch([
+        c.env.DB.prepare(
+          "INSERT OR IGNORE INTO card_bookmarks (card_id, client_id, created_at) VALUES (?, ?, ?)",
+        ).bind(id, clientId, Date.now()),
+        c.env.DB.prepare(
+          "UPDATE cards SET bookmarks_count = bookmarks_count + 1 WHERE id = ?",
+        ).bind(id),
+      ]);
+    }
+    const row = await c.env.DB.prepare("SELECT bookmarks_count FROM cards WHERE id = ?")
+      .bind(id)
+      .first<{ bookmarks_count: number }>();
+    return c.json({
+      ok: true,
+      bookmarked: !exists,
+      bookmarks_count: row?.bookmarks_count ?? 0,
+    });
+  } catch {
+    const st = await loadR2State(c.env.MEDIA);
+    const list = st.bookmarks[id] || [];
+    const has = list.includes(clientId);
+    st.bookmarks[id] = has ? list.filter((x) => x !== clientId) : [...list, clientId];
+    const card = st.cards.find((x) => x.id === id);
+    if (card) card.bookmarks_count = st.bookmarks[id].length;
+    await saveR2State(c.env.MEDIA, st);
+    return c.json({ ok: true, bookmarked: !has, bookmarks_count: st.bookmarks[id].length });
   }
-  const row = await c.env.DB.prepare("SELECT bookmarks_count FROM cards WHERE id = ?")
-    .bind(id)
-    .first<{ bookmarks_count: number }>();
-  return c.json({
-    ok: true,
-    bookmarked: !exists,
-    bookmarks_count: row?.bookmarks_count ?? 0,
-  });
 });
 
 app.get("/cards/:id/comments", async (c) => {
   const id = c.req.param("id");
-  const { results } = await c.env.DB.prepare(
-    "SELECT * FROM card_comments WHERE card_id = ? ORDER BY created_at DESC LIMIT 60",
-  )
-    .bind(id)
-    .all<CommentItem>();
-  return c.json({ ok: true, items: results || [] });
+  try {
+    const { results } = await c.env.DB.prepare(
+      "SELECT * FROM card_comments WHERE card_id = ? ORDER BY created_at DESC LIMIT 60",
+    )
+      .bind(id)
+      .all<CommentItem>();
+    return c.json({ ok: true, items: results || [] });
+  } catch {
+    const st = await loadR2State(c.env.MEDIA);
+    return c.json({ ok: true, items: st.comments[id] || [] });
+  }
 });
 
 app.post("/cards/:id/comments", async (c) => {
@@ -335,14 +430,6 @@ app.post("/cards/:id/comments", async (c) => {
   }
   const cid = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
   const now = Date.now();
-  await c.env.DB.batch([
-    c.env.DB.prepare(
-      "INSERT INTO card_comments (id, card_id, author_name, content, created_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(cid, id, parsed.data.author_name, parsed.data.content, now),
-    c.env.DB.prepare("UPDATE cards SET comments_count = comments_count + 1 WHERE id = ?").bind(
-      id,
-    ),
-  ]);
   const item: CommentItem = {
     id: cid,
     card_id: id,
@@ -350,6 +437,22 @@ app.post("/cards/:id/comments", async (c) => {
     content: parsed.data.content,
     created_at: now,
   };
+  try {
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        "INSERT INTO card_comments (id, card_id, author_name, content, created_at) VALUES (?, ?, ?, ?, ?)",
+      ).bind(cid, id, parsed.data.author_name, parsed.data.content, now),
+      c.env.DB.prepare("UPDATE cards SET comments_count = comments_count + 1 WHERE id = ?").bind(
+        id,
+      ),
+    ]);
+  } catch {
+    const st = await loadR2State(c.env.MEDIA);
+    st.comments[id] = [item, ...(st.comments[id] || [])];
+    const card = st.cards.find((x) => x.id === id);
+    if (card) card.comments_count = st.comments[id].length;
+    await saveR2State(c.env.MEDIA, st);
+  }
   return c.json({ ok: true, item }, 201);
 });
 
