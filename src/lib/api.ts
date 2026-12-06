@@ -227,6 +227,7 @@ export async function fetchCards(params: {
 
   try {
     const res = await fetch(`/api/cards?${qs.toString()}`, {
+      credentials: "include",
       headers: { "X-Client-Id": getClientId() },
     });
     if (res.ok) {
@@ -310,6 +311,7 @@ export async function toggleLike(cardId: string): Promise<{ liked: boolean; like
   try {
     const res = await fetch(`/api/cards/${cardId}/like`, {
       method: "POST",
+      credentials: "include",
       headers: { "X-Client-Id": getClientId() },
     });
     if (res.ok) {
@@ -336,6 +338,7 @@ export async function toggleBookmark(
   try {
     const res = await fetch(`/api/cards/${cardId}/bookmark`, {
       method: "POST",
+      credentials: "include",
       headers: { "X-Client-Id": getClientId() },
     });
     if (res.ok) {

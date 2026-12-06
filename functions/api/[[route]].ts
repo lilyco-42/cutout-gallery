@@ -8,7 +8,7 @@ import {
   type CardItem,
   type CommentItem,
 } from "../../shared/schema";
-import { createMojiAuthRoutes, type MojiAuthBindings } from "./_lib/moji-auth";
+import { createMojiAuthRoutes, getMojiUser, type MojiAuthBindings } from "./_lib/moji-auth";
 
 interface Env extends MojiAuthBindings {
   DB: D1Database;
@@ -327,7 +327,9 @@ app.get("/media/*", async (c) => {
 
 app.post("/cards/:id/like", async (c) => {
   const id = c.req.param("id");
-  const clientId = parseClientId(c.req.header("X-Client-Id"));
+  const user = await getMojiUser(c.env, c.req.header("Cookie"));
+  if (!user) return c.json({ ok: false, message: "请先登录后再点赞" }, 401);
+  const clientId = user.id;
   try {
     const exists = await c.env.DB.prepare(
       "SELECT 1 FROM card_likes WHERE card_id = ? AND client_id = ?",
@@ -371,7 +373,9 @@ app.post("/cards/:id/like", async (c) => {
 
 app.post("/cards/:id/bookmark", async (c) => {
   const id = c.req.param("id");
-  const clientId = parseClientId(c.req.header("X-Client-Id"));
+  const user = await getMojiUser(c.env, c.req.header("Cookie"));
+  if (!user) return c.json({ ok: false, message: "请先登录后再收藏" }, 401);
+  const clientId = user.id;
   try {
     const exists = await c.env.DB.prepare(
       "SELECT 1 FROM card_bookmarks WHERE card_id = ? AND client_id = ?",
@@ -436,6 +440,8 @@ app.get("/cards/:id/comments", async (c) => {
 
 app.post("/cards/:id/comments", async (c) => {
   const id = c.req.param("id");
+  const user = await getMojiUser(c.env, c.req.header("Cookie"));
+  if (!user) return c.json({ ok: false, message: "请先登录后再评论" }, 401);
   const body = await c.req.json().catch(() => null);
   const parsed = CreateCommentReqSchema.safeParse(body);
   if (!parsed.success) {
@@ -449,7 +455,7 @@ app.post("/cards/:id/comments", async (c) => {
   const item: CommentItem = {
     id: cid,
     card_id: id,
-    author_name: parsed.data.author_name,
+    author_name: user.username,
     content: parsed.data.content,
     created_at: now,
   };
@@ -457,7 +463,7 @@ app.post("/cards/:id/comments", async (c) => {
     await c.env.DB.batch([
       c.env.DB.prepare(
         "INSERT INTO card_comments (id, card_id, author_name, content, created_at) VALUES (?, ?, ?, ?, ?)",
-      ).bind(cid, id, parsed.data.author_name, parsed.data.content, now),
+      ).bind(cid, id, user.username, parsed.data.content, now),
       c.env.DB.prepare("UPDATE cards SET comments_count = comments_count + 1 WHERE id = ?").bind(
         id,
       ),

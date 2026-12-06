@@ -67,6 +67,10 @@ export default function App() {
   );
 
   const handleLike = async (id: string) => {
+    if (!currentUser) {
+      setAuthOpen(true);
+      return;
+    }
     const res = await toggleLike(id);
     setCards((prev) =>
       prev.map((c) => (c.id === id ? { ...c, liked: res.liked, likes_count: res.likes_count } : c)),
@@ -74,6 +78,10 @@ export default function App() {
   };
 
   const handleBookmark = async (id: string) => {
+    if (!currentUser) {
+      setAuthOpen(true);
+      return;
+    }
     const res = await toggleBookmark(id);
     setCards((prev) =>
       prev.map((c) =>
@@ -180,7 +188,7 @@ export default function App() {
             )}
             <button
               type="button"
-              onClick={() => setPublishOpen(true)}
+              onClick={() => (currentUser ? setPublishOpen(true) : setAuthOpen(true))}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-foreground)] transition hover:opacity-90"
             >
               <Plus className="h-4 w-4" />
