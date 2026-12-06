@@ -24,8 +24,10 @@ interface CardRow {
   image_url: string;
   backdrop: string;
   model_id: string;
+  device_model?: string;
   resolution: string;
   elapsed_ms: number;
+  cutout_params_json?: string;
   tags_json: string;
   likes_count: number;
   bookmarks_count: number;
@@ -80,6 +82,17 @@ function rowToCard(
       ? row.backdrop
       : "comic"
   ) as BackdropStyle;
+  let cutoutParams = { mode: "onnx", bg_hex: "transparent", square: false, rotate_deg: 0 };
+  if (row.cutout_params_json) {
+    try {
+      const parsed = JSON.parse(row.cutout_params_json);
+      if (parsed && typeof parsed === "object") {
+        cutoutParams = { ...cutoutParams, ...parsed };
+      }
+    } catch {
+      // keep default
+    }
+  }
   return {
     id: row.id,
     serial_no: row.serial_no,
@@ -90,8 +103,10 @@ function rowToCard(
     image_url: row.image_url,
     backdrop,
     model_id: row.model_id,
+    device_model: row.device_model || "Unknown Device",
     resolution: row.resolution,
     elapsed_ms: row.elapsed_ms,
+    cutout_params: cutoutParams,
     tags,
     likes_count: row.likes_count,
     bookmarks_count: row.bookmarks_count,
@@ -168,8 +183,8 @@ app.post("/cards", async (c) => {
   const imageUrl = `/api/media/${key}`;
   await c.env.DB.prepare(
     `INSERT INTO cards
-      (id, serial_no, title, description, author_name, author_avatar, image_url, backdrop, model_id, resolution, elapsed_ms, tags_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, serial_no, title, description, author_name, author_avatar, image_url, backdrop, model_id, device_model, resolution, elapsed_ms, cutout_params_json, tags_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -181,8 +196,10 @@ app.post("/cards", async (c) => {
       imageUrl,
       input.backdrop,
       input.model_id,
+      input.device_model,
       input.resolution,
       input.elapsed_ms,
+      JSON.stringify(input.cutout_params),
       JSON.stringify(input.tags),
       now,
     )
@@ -198,8 +215,10 @@ app.post("/cards", async (c) => {
     image_url: imageUrl,
     backdrop: input.backdrop,
     model_id: input.model_id,
+    device_model: input.device_model,
     resolution: input.resolution,
     elapsed_ms: input.elapsed_ms,
+    cutout_params: input.cutout_params,
     tags: input.tags,
     likes_count: 0,
     bookmarks_count: 0,

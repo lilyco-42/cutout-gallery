@@ -3,6 +3,20 @@ import { z } from "zod";
 export const BackdropSchema = z.enum(["comic", "checkerboard", "studio", "neon"]);
 export type BackdropStyle = z.infer<typeof BackdropSchema>;
 
+export const CutoutParamsSchema = z
+  .object({
+    mode: z.string().trim().max(32).default("onnx"),
+    tolerance: z.number().int().min(0).max(200).optional(),
+    feather: z.number().int().min(0).max(16).optional(),
+    bg_hex: z.string().trim().max(24).default("transparent"),
+    square: z.boolean().default(false),
+    rotate_deg: z.number().int().min(0).max(270).default(0),
+    fg_ratio_pct: z.number().int().min(0).max(100).optional(),
+  })
+  .strict();
+
+export type CutoutParams = z.infer<typeof CutoutParamsSchema>;
+
 export const CreateCardReqSchema = z
   .object({
     title: z.string().trim().min(1, "请填写作品标题").max(60),
@@ -12,8 +26,15 @@ export const CreateCardReqSchema = z
     image_base64: z.string().min(32, "请上传抠图 PNG/WebP 成品"),
     backdrop: BackdropSchema.default("comic"),
     model_id: z.string().trim().min(1).max(64).default("silueta"),
+    device_model: z.string().trim().min(1).max(80).default("Unknown Device"),
     resolution: z.string().trim().max(32).default("1024×1024"),
     elapsed_ms: z.number().int().min(0).max(600000).default(0),
+    cutout_params: CutoutParamsSchema.default({
+      mode: "onnx",
+      bg_hex: "transparent",
+      square: false,
+      rotate_deg: 0,
+    }),
     tags: z.array(z.string().trim().min(1).max(20)).max(8).default([]),
   })
   .strict();
@@ -39,8 +60,10 @@ export interface CardItem {
   image_url: string;
   backdrop: BackdropStyle;
   model_id: string;
+  device_model: string;
   resolution: string;
   elapsed_ms: number;
+  cutout_params: CutoutParams;
   tags: string[];
   likes_count: number;
   bookmarks_count: number;

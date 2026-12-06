@@ -48,6 +48,8 @@ export function PublishModal({
   const [description, setDescription] = useState("");
   const [tagsRaw, setTagsRaw] = useState("二次元, 发丝抠图, 离线AI");
   const [modelId, setModelId] = useState(initialModel);
+  const [deviceModel, setDeviceModel] = useState("vivo V2230A (ARM64)");
+  const [elapsedMs, setElapsedMs] = useState(initialElapsedMs || 1200);
   const [backdrop, setBackdrop] = useState<BackdropStyle>("comic");
   const [imageBase64, setImageBase64] = useState(initialImage);
   const [resolution, setResolution] = useState(initialResolution);
@@ -95,8 +97,15 @@ export function PublishModal({
         image_base64: imageBase64,
         backdrop,
         model_id: modelId,
+        device_model: deviceModel.trim() || "Unknown Device",
         resolution,
-        elapsed_ms: initialElapsedMs,
+        elapsed_ms: Math.max(0, Number(elapsedMs) || 0),
+        cutout_params: {
+          mode: modelId === "no_std" ? "auto_border" : "onnx",
+          bg_hex: "transparent",
+          square: false,
+          rotate_deg: 0,
+        },
         tags,
       });
       setTitle("");
@@ -204,6 +213,28 @@ export function PublishModal({
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="text-[var(--muted-foreground)]">实测机型 / 设备</span>
+              <input
+                value={deviceModel}
+                onChange={(e) => setDeviceModel(e.target.value)}
+                placeholder="例如：vivo V2230A / RTX 4060"
+                className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 text-sm text-[var(--foreground)]"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="text-[var(--muted-foreground)]">实测耗时 (ms)</span>
+              <input
+                type="number"
+                min={0}
+                value={elapsedMs}
+                onChange={(e) => setElapsedMs(Number(e.target.value))}
+                className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 font-mono text-sm text-[var(--foreground)]"
+              />
+            </label>
           </div>
 
           <label className="flex flex-col gap-1 text-xs">
