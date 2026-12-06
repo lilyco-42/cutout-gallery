@@ -1,0 +1,32 @@
+{
+  "name": "cutout-gallery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "wrangler pages dev dist",
+    "db:migrate:local": "wrangler d1 migrations apply cutout-gallery --local",
+    "deploy": "npm run build && wrangler pages deploy dist --project-name cutout-gallery --branch main"
+  },
+  "dependencies": {
+    "hono": "^4.9.0",
+    "lucide-react": "^0.469.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261202.1",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0",
+    "wrangler": "^4.14.0"
+  }
+}

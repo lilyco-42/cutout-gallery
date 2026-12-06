@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Kuake Studio / LybLive / Lilyco OpenUI OKLCH Tokens */
+:root {
+  --radius: 0.9rem;
+  --background: oklch(0.985 0.004 255);
+  --foreground: oklch(0.19 0.02 260);
+  --card: oklch(1 0 0);
+  --card-elevated: oklch(0.975 0.006 258);
+  --primary: oklch(0.55 0.19 258);
+  --primary-foreground: oklch(0.99 0.005 250);
+  --secondary: oklch(0.955 0.008 260);
+  --muted-foreground: oklch(0.5 0.015 260);
+  --border: oklch(0.9 0.008 260);
+  --success: oklch(0.58 0.16 155);
+  --rose: oklch(0.6 0.21 15);
+  --amber: oklch(0.72 0.16 78);
+}
+
+.dark {
+  --background: oklch(0.145 0.014 265);
+  --foreground: oklch(0.95 0.006 260);
+  --card: oklch(0.195 0.016 265);
+  --card-elevated: oklch(0.235 0.018 265);
+  --primary: oklch(0.66 0.17 256);
+  --primary-foreground: oklch(0.14 0.02 265);
+  --secondary: oklch(0.25 0.016 265);
+  --muted-foreground: oklch(0.69 0.014 262);
+  --border: oklch(0.3 0.018 265);
+  --success: oklch(0.72 0.16 155);
+  --rose: oklch(0.68 0.2 15);
+  --amber: oklch(0.78 0.15 78);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-x: hidden;
+}
+
+/* 3D Bank-Card / VPN-Pass Flip System */
+.flip-scene {
+  perspective: 1400px;
+}
+
+.flip-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* VPN 月卡 / 银行卡光泽边框 */
+.pass-card-shell {
+  background: linear-gradient(145deg, var(--card) 0%, var(--card-elevated) 100%);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.45);
+}
+
+.pass-sheen {
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.02) 38%,
+    rgba(99, 102, 241, 0.08) 68%,
+    rgba(56, 189, 248, 0.14) 100%
+  );
+}
+
+/* 4 种卡面底纹：漫画网点 / 透明棋盘格 / 展台柔光 / 霓虹暗夜 */
+.backdrop-comic {
+  background-color: #161b2e;
+  background-image:
+    radial-gradient(rgba(148, 163, 184, 0.24) 1.3px, transparent 1.3px),
+    linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(56, 189, 248, 0.12));
+  background-size: 12px 12px, 100% 100%;
+}
+
+.backdrop-checkerboard {
+  background-color: #1e2433;
+  background-image:
+    linear-gradient(45deg, rgba(148, 163, 184, 0.22) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(148, 163, 184, 0.22) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.22) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.22) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.backdrop-studio {
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.96) 0%, rgba(226, 232, 240, 0.9) 100%);
+}
+
+.backdrop-neon {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.35), transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.35), transparent 55%),
+    #0c1021;
+}

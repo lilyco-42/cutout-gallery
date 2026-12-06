@@ -1,0 +1,238 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bookmark, Flame, Moon, Plus, Search, Sparkles, Sun } from "lucide-react";
+import type { CardItem, CreateCardReq } from "../shared/schema";
+import { fetchCards, publishCard, toggleBookmark, toggleLike } from "./lib/api";
+import { FlipPassCard } from "./components/FlipPassCard";
+import { PublishModal } from "./components/PublishModal";
+import { CommentDrawer } from "./components/CommentDrawer";
+
+const HOT_TAGS = ["二次元", "发丝抠图", "电商主图", "漫画风", "手机离线", "透明PNG", "BiRefNet"];
+
+export default function App() {
+  const [cards, setCards] = useState<CardItem[]>([]);
+  const [mode, setMode] = useState<"cloud" | "local">("local");
+  const [query, setQuery] = useState("");
+  const [activeTag, setActiveTag] = useState("");
+  const [sort, setSort] = useState<"latest" | "popular">("latest");
+  const [onlyBookmarked, setOnlyBookmarked] = useState(false);
+  const [dark, setDark] = useState(true);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [commentCard, setCommentCard] = useState<CardItem | null>(null);
+
+  const load = useCallback(async () => {
+    const res = await fetchCards({
+      q: query.trim() || undefined,
+      tag: activeTag || undefined,
+      sort,
+      bookmarked: onlyBookmarked,
+    });
+    setCards(res.items);
+    setMode(res.mode);
+  }, [query, activeTag, sort, onlyBookmarked]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+
+  const stats = useMemo(
+    () => ({
+      total: cards.length,
+      likes: cards.reduce((s, c) => s + c.likes_count, 0),
+    }),
+    [cards],
+  );
+
+  const handleLike = async (id: string) => {
+    const res = await toggleLike(id);
+    setCards((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, liked: res.liked, likes_count: res.likes_count } : c)),
+    );
+  };
+
+  const handleBookmark = async (id: string) => {
+    const res = await toggleBookmark(id);
+    setCards((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? { ...c, bookmarked: res.bookmarked, bookmarks_count: res.bookmarks_count }
+          : c,
+      ),
+    );
+  };
+
+  const handlePublish = async (req: CreateCardReq) => {
+    const item = await publishCard(req);
+    setCards((prev) => [item, ...prev]);
+  };
+
+  return (
+    <div className="min-h-dvh">
+      {/* Sticky Top Header */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-base font-extrabold text-[var(--primary-foreground)]">
+              R
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="m-0 text-base font-bold tracking-tight">Cutout Pass</h1>
+                <span className="rounded-full bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--primary)]">
+                  lilyco42.top
+                </span>
+              </div>
+              <p className="m-0 text-[11px] text-[var(--muted-foreground)]">
+                Rembg 抠图月卡社区 · 点击任意卡面 3D 翻面看参数
+              </p>
+            </div>
+          </div>
+
+          <div className="relative flex-1 min-w-[200px] max-w-md">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索作品、作者、模型或标签…"
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] pr-3 pl-9 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOnlyBookmarked((v) => !v)}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                onlyBookmarked
+                  ? "border-[var(--amber)] bg-amber-500/15 text-[var(--amber)]"
+                  : "border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]"
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              收藏夹
+            </button>
+            <button
+              type="button"
+              onClick={() => setDark((d) => !d)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]"
+              title="切换深浅主题"
+            >
+              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPublishOpen(true)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-foreground)] transition hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" />
+              发布作品卡
+            </button>
+          </div>
+        </div>
+
+        {/* Filter & Tag Bar */}
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 overflow-x-auto px-4 pb-2.5">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveTag("")}
+              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition ${
+                !activeTag
+                  ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                  : "bg-[var(--secondary)] text-[var(--muted-foreground)]"
+              }`}
+            >
+              全部 ({stats.total})
+            </button>
+            {HOT_TAGS.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setActiveTag((cur) => (cur === tag ? "" : tag))}
+                className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  activeTag === tag
+                    ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                    : "bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                }`}
+              >
+                #{tag}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setSort("latest")}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold ${
+                sort === "latest"
+                  ? "bg-[var(--secondary)] text-[var(--primary)]"
+                  : "text-[var(--muted-foreground)]"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              最新
+            </button>
+            <button
+              type="button"
+              onClick={() => setSort("popular")}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold ${
+                sort === "popular"
+                  ? "bg-[var(--secondary)] text-[var(--rose)]"
+                  : "text-[var(--muted-foreground)]"
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" />
+              热门
+            </button>
+            <span className="hidden rounded-md border border-[var(--border)] px-2 py-0.5 font-mono text-[10px] text-[var(--muted-foreground)] sm:inline">
+              {mode === "cloud" ? "CF D1+R2" : "LOCAL DEMO"} · ♥ {stats.likes}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Pinterest Masonry Grid of 3D Flip Pass Cards */}
+      <main className="mx-auto max-w-7xl px-4 py-6">
+        {cards.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--border)] py-16 text-center">
+            <p className="text-sm text-[var(--muted-foreground)]">
+              当前筛选下暂无作品卡，点击右上角「发布作品卡」创建第一张吧！
+            </p>
+          </div>
+        ) : (
+          <div className="columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
+            {cards.map((card) => (
+              <FlipPassCard
+                key={card.id}
+                card={card}
+                onLike={handleLike}
+                onBookmark={handleBookmark}
+                onOpenComments={setCommentCard}
+                onSelectTag={(t) => setActiveTag(t)}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      <PublishModal
+        open={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        onSubmit={handlePublish}
+      />
+      <CommentDrawer
+        card={commentCard}
+        onClose={() => setCommentCard(null)}
+        onCommentAdded={(cardId) =>
+          setCards((prev) =>
+            prev.map((c) => (c.id === cardId ? { ...c, comments_count: c.comments_count + 1 } : c)),
+          )
+        }
+      />
+    </div>
+  );
+}
