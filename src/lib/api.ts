@@ -1,7 +1,7 @@
 import type { CardItem, CommentItem, CreateCardReq } from "../../shared/schema";
 
 const CLIENT_KEY = "cutout_gallery_client_id";
-const LOCAL_CARDS_KEY = "cutout_gallery_local_cards_v1";
+const LOCAL_CARDS_KEY = "cutout_gallery_local_cards_v2";
 const LOCAL_COMMENTS_KEY = "cutout_gallery_local_comments_v1";
 
 function getClientId(): string {
@@ -36,8 +36,16 @@ const SEED_CARDS: CardItem[] = [
     image_url: "/demo/kui-cutout.png",
     backdrop: "comic",
     model_id: "silueta",
+    device_model: "vivo V2230A (ARM64 · Android 13)",
     resolution: "736×929",
     elapsed_ms: 2170,
+    cutout_params: {
+      mode: "onnx",
+      bg_hex: "transparent",
+      square: false,
+      rotate_deg: 0,
+      fg_ratio_pct: 78,
+    },
     tags: ["二次元", "发丝抠图", "漫画风", "手机离线"],
     likes_count: 42,
     bookmarks_count: 19,
@@ -57,8 +65,16 @@ const SEED_CARDS: CardItem[] = [
     image_url: makeSvgDemo("#f43f5e", "#fb923c", "LIMITED EDITION", "👟"),
     backdrop: "studio",
     model_id: "isnet-general-use",
+    device_model: "Linux x86_64 CPU (8 Threads)",
     resolution: "1200×1200",
     elapsed_ms: 890,
+    cutout_params: {
+      mode: "onnx",
+      bg_hex: "#ffffff",
+      square: true,
+      rotate_deg: 0,
+      fg_ratio_pct: 64,
+    },
     tags: ["电商主图", "1:1方图", "白底"],
     likes_count: 28,
     bookmarks_count: 14,
@@ -78,8 +94,16 @@ const SEED_CARDS: CardItem[] = [
     image_url: makeSvgDemo("#6366f1", "#06b6d4", "CYBER NEKO", "🐱"),
     backdrop: "neon",
     model_id: "birefnet-general-lite",
+    device_model: "Windows 11 x86_64 (ORT 1.22)",
     resolution: "1024×1024",
     elapsed_ms: 1420,
+    cutout_params: {
+      mode: "onnx",
+      bg_hex: "transparent",
+      square: false,
+      rotate_deg: 0,
+      fg_ratio_pct: 52,
+    },
     tags: ["赛博朋克", "二次元", "BiRefNet"],
     likes_count: 35,
     bookmarks_count: 21,
@@ -98,10 +122,18 @@ const SEED_CARDS: CardItem[] = [
     author_avatar: "S",
     image_url: makeSvgDemo("#10b981", "#3b82f6", "ANIME CUTOUT", "🎨"),
     backdrop: "checkerboard",
-    model_id: "isnet-anime",
-    resolution: "960×1280",
-    elapsed_ms: 640,
-    tags: ["动漫立绘", "透明PNG", "二创素材"],
+    model_id: "u2netp",
+    device_model: "vivo V2230A (ARM64 · Android 13)",
+    resolution: "736×929",
+    elapsed_ms: 1195,
+    cutout_params: {
+      mode: "onnx",
+      bg_hex: "transparent",
+      square: false,
+      rotate_deg: 0,
+      fg_ratio_pct: 79,
+    },
+    tags: ["动漫立绘", "透明PNG", "手机离线"],
     likes_count: 19,
     bookmarks_count: 9,
     comments_count: 0,
@@ -257,8 +289,10 @@ export async function publishCard(req: CreateCardReq): Promise<CardItem> {
     image_url: req.image_base64,
     backdrop: req.backdrop,
     model_id: req.model_id,
+    device_model: req.device_model,
     resolution: req.resolution,
     elapsed_ms: req.elapsed_ms,
+    cutout_params: req.cutout_params,
     tags: req.tags,
     likes_count: 1,
     bookmarks_count: 0,

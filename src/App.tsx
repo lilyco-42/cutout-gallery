@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bookmark, Flame, Moon, Plus, Search, Sparkles, Sun } from "lucide-react";
+import { Bookmark, Flame, Moon, Plus, Scale, Search, Sparkles, Sun } from "lucide-react";
 import type { CardItem, CreateCardReq } from "../shared/schema";
 import { fetchCards, publishCard, toggleBookmark, toggleLike } from "./lib/api";
 import { FlipPassCard } from "./components/FlipPassCard";
 import { PublishModal } from "./components/PublishModal";
 import { CommentDrawer } from "./components/CommentDrawer";
+import { CompareModal } from "./components/CompareModal";
 
 const HOT_TAGS = ["二次元", "发丝抠图", "电商主图", "漫画风", "手机离线", "透明PNG", "BiRefNet"];
 
@@ -18,6 +19,8 @@ export default function App() {
   const [dark, setDark] = useState(true);
   const [publishOpen, setPublishOpen] = useState(false);
   const [commentCard, setCommentCard] = useState<CardItem | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetchCards({
@@ -62,6 +65,19 @@ export default function App() {
           : c,
       ),
     );
+  };
+
+  const compareCards = useMemo(
+    () => cards.filter((c) => compareIds.includes(c.id)),
+    [cards, compareIds],
+  );
+
+  const handleToggleCompare = (id: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      if (prev.length >= 3) return [...prev.slice(1), id];
+      return [...prev, id];
+    });
   };
 
   const handlePublish = async (req: CreateCardReq) => {
@@ -209,6 +225,8 @@ export default function App() {
               <FlipPassCard
                 key={card.id}
                 card={card}
+                compared={compareIds.includes(card.id)}
+                onToggleCompare={handleToggleCompare}
                 onLike={handleLike}
                 onBookmark={handleBookmark}
                 onOpenComments={setCommentCard}
@@ -219,6 +237,40 @@ export default function App() {
         )}
       </main>
 
+      {compareCards.length > 0 && (
+        <div className="fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-[var(--primary)] bg-[var(--card)]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <Scale className="h-4 w-4 text-[var(--primary)]" />
+            <span>
+              已选 <strong>{compareCards.length}</strong>/3 张作品卡（模型 · 机型 · 耗时对比）
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCompareIds([])}
+              className="rounded-lg border border-[var(--border)] bg-[var(--secondary)] px-3 py-1.5 text-xs font-semibold"
+            >
+              清空
+            </button>
+            <button
+              type="button"
+              disabled={compareCards.length < 2}
+              onClick={() => setCompareOpen(true)}
+              className="rounded-lg bg-[var(--primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--primary-foreground)] disabled:opacity-45"
+            >
+              开始对比
+            </button>
+          </div>
+        </div>
+      )}
+
+      <CompareModal
+        cards={compareCards}
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        onRemove={(id) => setCompareIds((prev) => prev.filter((x) => x !== id))}
+      />
       <PublishModal
         open={publishOpen}
         onClose={() => setPublishOpen(false)}
