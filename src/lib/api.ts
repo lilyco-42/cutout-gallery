@@ -382,6 +382,7 @@ export async function postComment(
   try {
     const res = await fetch(`/api/cards/${cardId}/comments`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ author_name, content }),
     });

@@ -1,17 +1,25 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Send, X } from "lucide-react";
+import { LogIn, Send, X } from "lucide-react";
 import type { CardItem, CommentItem } from "../../shared/schema";
 import { fetchComments, postComment } from "../lib/api";
+import type { AuthUser } from "./AuthModal";
 
 interface CommentDrawerProps {
   card: CardItem | null;
+  currentUser?: AuthUser | null;
+  onRequireLogin: () => void;
   onClose: () => void;
   onCommentAdded: (cardId: string) => void;
 }
 
-export function CommentDrawer({ card, onClose, onCommentAdded }: CommentDrawerProps) {
+export function CommentDrawer({
+  card,
+  currentUser,
+  onRequireLogin,
+  onClose,
+  onCommentAdded,
+}: CommentDrawerProps) {
   const [comments, setComments] = useState<CommentItem[]>([]);
-  const [author, setAuthor] = useState("访客创作者");
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -24,10 +32,14 @@ export function CommentDrawer({ card, onClose, onCommentAdded }: CommentDrawerPr
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!currentUser) {
+      onRequireLogin();
+      return;
+    }
     if (!content.trim() || busy) return;
     setBusy(true);
     try {
-      const item = await postComment(card.id, author.trim() || "匿名", content.trim());
+      const item = await postComment(card.id, currentUser.username, content.trim());
       setComments((prev) => [item, ...prev]);
       setContent("");
       onCommentAdded(card.id);
@@ -78,33 +90,46 @@ export function CommentDrawer({ card, onClose, onCommentAdded }: CommentDrawerPr
           )}
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-2 border-t border-[var(--border)] p-3.5"
-        >
-          <input
-            value={author}
-            onChange={(e) => setAuthor(e.target.value)}
-            placeholder="你的昵称"
-            className="min-h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-xs text-[var(--foreground)]"
-          />
-          <div className="flex gap-2">
-            <input
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="点评这张作品卡的边缘、模型或风格…"
-              className="min-h-10 flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm text-[var(--foreground)]"
-            />
+        {currentUser ? (
+          <form
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-2 border-t border-[var(--border)] p-3.5"
+          >
+            <div className="text-[11px] text-[var(--muted-foreground)]">
+              以 <strong className="text-[var(--foreground)]">@{currentUser.username}</strong> 发表评论
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="点评这张作品卡的边缘、模型或风格…"
+                className="min-h-10 flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm text-[var(--foreground)]"
+              />
+              <button
+                type="submit"
+                disabled={busy || !content.trim()}
+                className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[var(--primary)] px-3.5 text-sm font-semibold text-[var(--primary-foreground)] disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+                发送
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] p-3.5">
+            <span className="text-xs text-[var(--muted-foreground)]">
+              游客仅可浏览评论，登录后参与互动
+            </span>
             <button
-              type="submit"
-              disabled={busy || !content.trim()}
-              className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[var(--primary)] px-3.5 text-sm font-semibold text-[var(--primary-foreground)] disabled:opacity-50"
+              type="button"
+              onClick={onRequireLogin}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-foreground)]"
             >
-              <Send className="h-3.5 w-3.5" />
-              发送
+              <LogIn className="h-3.5 w-3.5" />
+              登录 / 注册
             </button>
           </div>
-        </form>
+        )}
       </div>
     </div>
   );

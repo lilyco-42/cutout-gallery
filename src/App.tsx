@@ -384,6 +384,8 @@ export default function App() {
         {commentCard && (
           <CommentDrawer
             card={commentCard}
+            currentUser={currentUser}
+            onRequireLogin={() => setAuthOpen(true)}
             onClose={() => setCommentCard(null)}
             onCommentAdded={(cardId) =>
               setCards((prev) =>
