@@ -1,18 +1,41 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Bookmark, Flame, LogIn, LogOut, Moon, Plus, Scale, Search, Sparkles, Sun, User } from "lucide-react";
 import type { CardItem, CreateCardReq } from "../shared/schema";
 import { fetchCards, publishCard, toggleBookmark, toggleLike } from "./lib/api";
 import { FlipPassCard } from "./components/FlipPassCard";
-import { PublishModal } from "./components/PublishModal";
-import { CommentDrawer } from "./components/CommentDrawer";
-import { CompareModal } from "./components/CompareModal";
-import { AuthModal, type AuthUser } from "./components/AuthModal";
+import type { AuthUser } from "./components/AuthModal";
+
+const PublishModal = lazy(() =>
+  import("./components/PublishModal").then((m) => ({ default: m.PublishModal })),
+);
+const CommentDrawer = lazy(() =>
+  import("./components/CommentDrawer").then((m) => ({ default: m.CommentDrawer })),
+);
+const CompareModal = lazy(() =>
+  import("./components/CompareModal").then((m) => ({ default: m.CompareModal })),
+);
+const AuthModal = lazy(() =>
+  import("./components/AuthModal").then((m) => ({ default: m.AuthModal })),
+);
+
+const CLOUD_CACHE_KEY = "cutout_cloud_cache_v1";
+
+function readCachedCloudCards(): CardItem[] {
+  try {
+    const raw = localStorage.getItem(CLOUD_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CardItem[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 const HOT_TAGS = ["二次元", "发丝抠图", "电商主图", "漫画风", "手机离线", "透明PNG", "BiRefNet"];
 
 export default function App() {
-  const [cards, setCards] = useState<CardItem[]>([]);
-  const [mode, setMode] = useState<"cloud" | "local">("local");
+  const [cards, setCards] = useState<CardItem[]>(() => readCachedCloudCards());
+  const [mode, setMode] = useState<"cloud" | "local">("cloud");
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState("");
   const [sort, setSort] = useState<"latest" | "popular">("latest");
@@ -48,6 +71,13 @@ export default function App() {
     });
     setCards(res.items);
     setMode(res.mode);
+    if (res.mode === "cloud" && !query.trim() && !activeTag && !onlyBookmarked && sort === "latest") {
+      try {
+        localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify(res.items.slice(0, 24)));
+      } catch {
+        // ignore quota errors
+      }
+    }
   }, [query, activeTag, sort, onlyBookmarked]);
 
   useEffect(() => {
@@ -269,10 +299,11 @@ export default function App() {
           </div>
         ) : (
           <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {cards.map((card) => (
+            {cards.map((card, idx) => (
               <FlipPassCard
                 key={card.id}
                 card={card}
+                priority={idx < 4}
                 compared={compareIds.includes(card.id)}
                 onToggleCompare={handleToggleCompare}
                 onLike={handleLike}
@@ -313,32 +344,42 @@ export default function App() {
         </div>
       )}
 
-      <CompareModal
-        cards={compareCards}
-        open={compareOpen}
-        onClose={() => setCompareOpen(false)}
-        onRemove={(id) => setCompareIds((prev) => prev.filter((x) => x !== id))}
-      />
-      <PublishModal
-        open={publishOpen}
-        currentUser={currentUser}
-        onClose={() => setPublishOpen(false)}
-        onSubmit={handlePublish}
-      />
-      <AuthModal
-        open={authOpen}
-        onClose={() => setAuthOpen(false)}
-        onSuccess={(user) => setCurrentUser(user)}
-      />
-      <CommentDrawer
-        card={commentCard}
-        onClose={() => setCommentCard(null)}
-        onCommentAdded={(cardId) =>
-          setCards((prev) =>
-            prev.map((c) => (c.id === cardId ? { ...c, comments_count: c.comments_count + 1 } : c)),
-          )
-        }
-      />
+      <Suspense fallback={null}>
+        {compareOpen && (
+          <CompareModal
+            cards={compareCards}
+            open={compareOpen}
+            onClose={() => setCompareOpen(false)}
+            onRemove={(id) => setCompareIds((prev) => prev.filter((x) => x !== id))}
+          />
+        )}
+        {publishOpen && (
+          <PublishModal
+            open={publishOpen}
+            currentUser={currentUser}
+            onClose={() => setPublishOpen(false)}
+            onSubmit={handlePublish}
+          />
+        )}
+        {authOpen && (
+          <AuthModal
+            open={authOpen}
+            onClose={() => setAuthOpen(false)}
+            onSuccess={(user) => setCurrentUser(user)}
+          />
+        )}
+        {commentCard && (
+          <CommentDrawer
+            card={commentCard}
+            onClose={() => setCommentCard(null)}
+            onCommentAdded={(cardId) =>
+              setCards((prev) =>
+                prev.map((c) => (c.id === cardId ? { ...c, comments_count: c.comments_count + 1 } : c)),
+              )
+            }
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

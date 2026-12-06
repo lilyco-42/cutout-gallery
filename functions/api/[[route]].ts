@@ -9,6 +9,8 @@ import {
   type CommentItem,
 } from "../../shared/schema";
 import { createMojiAuthRoutes, getMojiUser, type MojiAuthBindings } from "./_lib/moji-auth";
+import { memoDelete, memoOnce } from "./_lib/memo";
+import { purgeEdgeCache, withEdgeCache } from "./_lib/edge";
 
 interface Env extends MojiAuthBindings {
   DB: D1Database;
@@ -119,16 +121,6 @@ function rowToCard(
 }
 
 const R2_STATE_KEY = "db/state.json";
-const D1_COOLDOWN_MS = 5 * 60 * 1000;
-let d1SkipUntil = 0;
-
-function canTryD1(): boolean {
-  return Date.now() >= d1SkipUntil;
-}
-
-function markD1Unavailable(): void {
-  d1SkipUntil = Date.now() + D1_COOLDOWN_MS;
-}
 
 interface R2State {
   cards: CardItem[];
@@ -138,27 +130,35 @@ interface R2State {
 }
 
 async function loadR2State(bucket: R2Bucket): Promise<R2State> {
-  const obj = await bucket.get(R2_STATE_KEY);
-  if (!obj) {
-    return { cards: [], likes: {}, bookmarks: {}, comments: {} };
-  }
-  try {
-    const data = (await obj.json()) as Partial<R2State>;
-    return {
-      cards: Array.isArray(data.cards) ? data.cards : [],
-      likes: data.likes && typeof data.likes === "object" ? data.likes : {},
-      bookmarks: data.bookmarks && typeof data.bookmarks === "object" ? data.bookmarks : {},
-      comments: data.comments && typeof data.comments === "object" ? data.comments : {},
-    };
-  } catch {
-    return { cards: [], likes: {}, bookmarks: {}, comments: {} };
-  }
+  return memoOnce("r2:state", 60, async () => {
+    const obj = await bucket.get(R2_STATE_KEY);
+    if (!obj) {
+      return { cards: [], likes: {}, bookmarks: {}, comments: {} };
+    }
+    try {
+      const data = (await obj.json()) as Partial<R2State>;
+      return {
+        cards: Array.isArray(data.cards) ? data.cards : [],
+        likes: data.likes && typeof data.likes === "object" ? data.likes : {},
+        bookmarks: data.bookmarks && typeof data.bookmarks === "object" ? data.bookmarks : {},
+        comments: data.comments && typeof data.comments === "object" ? data.comments : {},
+      };
+    } catch {
+      return { cards: [], likes: {}, bookmarks: {}, comments: {} };
+    }
+  });
 }
 
 async function saveR2State(bucket: R2Bucket, state: R2State): Promise<void> {
   await bucket.put(R2_STATE_KEY, JSON.stringify(state), {
     httpMetadata: { contentType: "application/json" },
   });
+  memoDelete("r2:state");
+  await Promise.all([
+    purgeEdgeCache("/api/cards"),
+    purgeEdgeCache("/api/cards?sort=latest"),
+    purgeEdgeCache("/api/cards?sort=popular"),
+  ]);
 }
 
 function filterCards(
@@ -190,42 +190,52 @@ app.get("/health", (c) => c.json({ ok: true, service: "cutout-gallery" }));
 app.route("/auth", createMojiAuthRoutes());
 
 app.get("/cards", async (c) => {
-  const clientId = parseClientId(c.req.header("X-Client-Id"));
   const q = (c.req.query("q") || "").trim().toLowerCase();
   const tag = (c.req.query("tag") || "").trim();
   const model = (c.req.query("model") || "").trim();
   const popular = c.req.query("sort") === "popular";
-  const sort = popular ? "likes_count DESC, created_at DESC" : "created_at DESC";
   const onlyBookmarked = c.req.query("bookmarked") === "1";
+  const hasCookie = Boolean(c.req.header("Cookie")?.includes("session="));
 
-  if (canTryD1()) {
+  const defer = (p: Promise<void>) => {
     try {
-      const [{ results: rows }, { results: likes }, { results: marks }] = await Promise.all([
-        c.env.DB.prepare(`SELECT * FROM cards ORDER BY ${sort} LIMIT 80`).all<CardRow>(),
-        c.env.DB.prepare("SELECT card_id FROM card_likes WHERE client_id = ?")
-          .bind(clientId)
-          .all<{ card_id: string }>(),
-        c.env.DB.prepare("SELECT card_id FROM card_bookmarks WHERE client_id = ?")
-          .bind(clientId)
-          .all<{ card_id: string }>(),
-      ]);
-
-      const likedSet = new Set((likes || []).map((r) => r.card_id));
-      const markSet = new Set((marks || []).map((r) => r.card_id));
-      const items = filterCards(
-        (rows || []).map((r) => rowToCard(r, likedSet, markSet)),
-        { q, tag, model, onlyBookmarked, popular },
-      );
-      return c.json({ ok: true, items, storage: "d1" });
+      c.executionCtx.waitUntil(p);
     } catch {
-      markD1Unavailable();
+      // local dev without executionCtx
     }
+  };
+
+  // Public guest feed: L2 Cloudflare Edge Cache (30s fresh + 300s SWR) -> L1 single-flight memo -> R2
+  if (!hasCookie && !onlyBookmarked && !q && !tag && !model) {
+    const u = new URL(c.req.url);
+    const cachePath = `${u.pathname}${u.search}`;
+    return withEdgeCache(
+      cachePath,
+      { seconds: 30, staleSeconds: 300 },
+      async () => {
+        const st = await loadR2State(c.env.MEDIA);
+        const hydrated = st.cards.map((card) => ({
+          ...card,
+          liked: false,
+          bookmarked: false,
+        }));
+        return c.json({
+          ok: true,
+          items: filterCards(hydrated, { q, tag, model, onlyBookmarked, popular }),
+          storage: "r2",
+        });
+      },
+      defer,
+    );
   }
+
+  const user = hasCookie ? await getMojiUser(c.env, c.req.header("Cookie")) : null;
+  const userId = user?.id || "";
   const st = await loadR2State(c.env.MEDIA);
   const hydrated = st.cards.map((card) => ({
     ...card,
-    liked: (st.likes[card.id] || []).includes(clientId),
-    bookmarked: (st.bookmarks[card.id] || []).includes(clientId),
+    liked: userId ? (st.likes[card.id] || []).includes(userId) : false,
+    bookmarked: userId ? (st.bookmarks[card.id] || []).includes(userId) : false,
   }));
   return c.json({
     ok: true,
@@ -317,12 +327,26 @@ app.post("/cards", async (c) => {
 app.get("/media/*", async (c) => {
   const key = c.req.path.replace(/^\/api\/media\//, "");
   if (!key || key.includes("..")) return c.text("invalid key", 400);
-  const obj = await c.env.MEDIA.get(key);
-  if (!obj) return c.text("not found", 404);
-  const headers = new Headers();
-  obj.writeHttpMetadata(headers);
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
-  return new Response(obj.body, { headers });
+  const defer = (p: Promise<void>) => {
+    try {
+      c.executionCtx.waitUntil(p);
+    } catch {
+      // local dev
+    }
+  };
+  return withEdgeCache(
+    c.req.path,
+    { seconds: 31536000, immutable: true },
+    async () => {
+      const obj = await c.env.MEDIA.get(key);
+      if (!obj) return c.text("not found", 404);
+      const headers = new Headers();
+      obj.writeHttpMetadata(headers);
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+      return new Response(obj.body, { headers });
+    },
+    defer,
+  );
 });
 
 app.post("/cards/:id/like", async (c) => {

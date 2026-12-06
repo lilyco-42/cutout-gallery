@@ -15,6 +15,7 @@ import type { CardItem } from "../../shared/schema";
 
 interface FlipPassCardProps {
   card: CardItem;
+  priority?: boolean;
   compared: boolean;
   onToggleCompare: (id: string) => void;
   onLike: (id: string) => void;
@@ -37,6 +38,7 @@ export function formatElapsed(ms: number): string {
 
 export function FlipPassCard({
   card,
+  priority = false,
   compared,
   onToggleCompare,
   onLike,
@@ -129,7 +131,8 @@ export function FlipPassCard({
             <img
               src={card.image_url}
               alt={card.title}
-              loading="lazy"
+              loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
               decoding="async"
               className="mx-auto h-[290px] w-full object-contain transition-transform duration-200 hover:scale-[1.02]"
             />
