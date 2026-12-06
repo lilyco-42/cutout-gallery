@@ -49,13 +49,17 @@ export function FlipPassCard({
 
   useEffect(() => {
     if (!flipped) return;
-    const onOutside = (e: PointerEvent) => {
+    const onOutside = (e: Event) => {
       if (cardRef.current && !cardRef.current.contains(e.target as Node)) {
         setFlipped(false);
       }
     };
-    document.addEventListener("pointerdown", onOutside);
-    return () => document.removeEventListener("pointerdown", onOutside);
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("click", onOutside, true);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("click", onOutside, true);
+    };
   }, [flipped]);
 
   const initials = (card.author_avatar || card.author_name.slice(0, 1) || "R").toUpperCase();
@@ -63,9 +67,8 @@ export function FlipPassCard({
   const p = card.cutout_params;
 
   return (
-    <article ref={cardRef} className="flip-scene">
-      <div className={`flip-inner ${flipped ? "is-flipped" : ""}`}>
-        {/* FRONT FACE: 银行卡 / VPN 月卡正面的视觉美学 */}
+    <article ref={cardRef} className={`flip-scene ${flipped ? "is-flipped" : ""}`}>
+      {/* FRONT FACE: 银行卡 / VPN 月卡正面的视觉美学 */}
         <div
           aria-hidden={flipped}
           className={`flip-face pass-card-shell relative overflow-hidden rounded-[var(--radius)] ${
@@ -383,7 +386,6 @@ export function FlipPassCard({
             </a>
           </div>
         </div>
-      </div>
     </article>
   );
 }
