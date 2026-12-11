@@ -8,13 +8,14 @@ export interface AuthUser {
 
 interface AuthModalProps {
   open: boolean;
+  lilycoLogin?: boolean;
   onClose: () => void;
   onSuccess: (user: AuthUser) => void;
 }
 
 const MOJI_AUTH_BASE = "https://moji.lilyco42.top/api/account";
 
-export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
+export function AuthModal({ open, lilycoLogin, onClose, onSuccess }: AuthModalProps) {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -142,6 +143,16 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
           </button>
         </div>
 
+        {new URLSearchParams(location.search).has("account_error") && (
+          <p role="status" className="mb-3 text-sm text-[var(--muted-foreground)]">
+            Lilyco 登录或关联未完成，请确认账号后重试。
+          </p>
+        )}
+        {lilycoLogin && (
+          <a href="/api/auth/lilyco/start" className="mb-4 flex min-h-11 items-center justify-center rounded-xl bg-[var(--secondary)] text-sm font-semibold">
+            使用 Lilyco 账号登录
+          </a>
+        )}
         <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-[var(--secondary)] p-1">
           <button
             type="button"

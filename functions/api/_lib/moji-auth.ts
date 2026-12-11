@@ -1,8 +1,9 @@
+import { acceptLilycoLogin, beginLilycoLogin, lilycoAccountEnabled, pendingHeader, type LilycoAccountBindings } from "./lilyco-account";
 import { Hono, type Context } from "hono";
 import postgres from "postgres";
 import { memoDelete, memoOnce } from "./memo";
 
-export interface MojiAuthBindings {
+export interface MojiAuthBindings extends LilycoAccountBindings {
   MOJI_SOCIAL_HYPERDRIVE?: Hyperdrive;
 }
 
@@ -17,6 +18,7 @@ interface UserRow extends PublicUser {
 }
 
 const SSO_COOKIE = "lilyco_session";
+const SITE_COOKIE = "__Host-cutout_session";
 const LEGACY_COOKIE = "__Host-moji_session";
 const SESSION_AGE = 7 * 24 * 60 * 60;
 const HASH_ITERATIONS = 100_000;
@@ -66,7 +68,19 @@ function equalDigest(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function siteSessionToken(header: string | undefined) {
+  const cookie = (header ?? "").split(";").map(value => value.trim()).find(value => value.startsWith(SITE_COOKIE + "="));
+  const token = cookie?.slice(SITE_COOKIE.length + 1);
+  return token && /^[a-f0-9]{64}$/.test(token) ? token : null;
+}
+
+function siteCookie(token: string, maxAge: number) {
+  return `${SITE_COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
 function extractSessionToken(cookieHeader: string | undefined): string | null {
+  const current = siteSessionToken(cookieHeader);
+  if (current) return current;
   const raw = cookieHeader ?? "";
   let legacy: string | null = null;
   for (const field of raw.split(";")) {
@@ -181,6 +195,7 @@ async function issueSession(
   c: Context<{ Bindings: MojiAuthBindings }>,
   sql: ReturnType<typeof postgres>,
   user: PublicUser,
+  siteOnly = false,
 ) {
   const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256(token);
@@ -206,8 +221,34 @@ async function issueSession(
       () => {},
     );
   }
-  c.header("Set-Cookie", buildCookie(c.req.url, token, SESSION_AGE));
+  c.header("Set-Cookie", siteOnly ? siteCookie(token, SESSION_AGE) : buildCookie(c.req.url, token, SESSION_AGE));
+  if (!siteOnly) c.header("Set-Cookie", siteCookie("", 0), { append: true });
   return c.json({ ok: true, user });
+}
+
+async function resolveLilycoIdentity(
+  sql: ReturnType<typeof postgres>, subject: string, current: PublicUser | null,
+) {
+  return sql.begin(async tx => {
+    const find = async () => (await tx<PublicUser[]>`
+      SELECT u.id,u.username FROM moji_social.moji_social_lilyco_accounts l
+      JOIN moji_social.social_users u ON u.id=l.user_id WHERE l.subject=${subject}
+    `)[0];
+    const linked = await find();
+    if (linked) return !current || current.id === linked.id ? linked : null;
+    const id = current?.id ?? "lilyco:" + subject;
+    if (!current) {
+      const username = "lyco_" + subject.replace(/-/g, "").slice(0, 19);
+      const unavailable = toHex(crypto.getRandomValues(new Uint8Array(32)));
+      await tx`INSERT INTO moji_social.social_users(id,username,password_hash,salt,created_at)
+        VALUES (${id},${username},${unavailable},${unavailable.slice(0, 32)},${nowSec()})
+        ON CONFLICT(id) DO NOTHING`;
+    }
+    await tx`INSERT INTO moji_social.moji_social_lilyco_accounts(subject,user_id)
+      VALUES (${subject},${id}) ON CONFLICT DO NOTHING`;
+    const identity = await find();
+    return identity?.id === id ? identity : null;
+  });
 }
 
 export function createMojiAuthRoutes() {
@@ -223,7 +264,40 @@ export function createMojiAuthRoutes() {
       return c.json({ ok: true, user: null, unified: false });
     }
     const user = await getMojiUser(c.env, c.req.header("Cookie"));
-    return c.json({ ok: true, user, unified: true });
+    const lilyco = lilycoAccountEnabled(c.env);
+    return c.json({ ok: true, user, unified: true, lilyco, linkedSession: Boolean(user && siteSessionToken(c.req.header("Cookie"))) });
+  });
+
+  auth.get("/lilyco/start", async c => {
+    if (!lilycoAccountEnabled(c.env) || !c.env.MOJI_SOCIAL_HYPERDRIVE) return c.notFound();
+    c.header("Referrer-Policy", "no-referrer");
+    const current = await getMojiUser(c.env, c.req.header("Cookie"));
+    const start = await beginLilycoLogin(current);
+    c.header("Set-Cookie", start.cookie);
+    return c.redirect(start.redirect, 303);
+  });
+
+  auth.get("/lilyco/callback", async c => {
+    if (!lilycoAccountEnabled(c.env) || !c.env.MOJI_SOCIAL_HYPERDRIVE) return c.notFound();
+    c.header("Referrer-Policy", "no-referrer");
+    const current = await getMojiUser(c.env, c.req.header("Cookie"));
+    const subject = await acceptLilycoLogin(c.req.url, c.req.header("Cookie"), current).catch(() => null);
+    let session: Response | null = null;
+    if (subject) {
+      session = await withSql(c.env.MOJI_SOCIAL_HYPERDRIVE, async sql => {
+        const identity = await resolveLilycoIdentity(sql, subject, current);
+        return identity ? issueSession(c, sql, identity, true) : null;
+      }).catch(() => null);
+    }
+    if (!session?.ok) {
+      c.header("Set-Cookie", pendingHeader("", 0));
+      return c.redirect("/?account_error=lilyco", 303);
+    }
+    const headers = new Headers(session.headers);
+    headers.append("Set-Cookie", pendingHeader("", 0));
+    headers.set("Location", "/");
+    headers.delete("Content-Type");
+    return new Response(null, {status: 303, headers});
   });
 
   auth.post("/login", async (c) => {
@@ -296,6 +370,9 @@ export function createMojiAuthRoutes() {
   });
 
   auth.post("/logout", async (c) => {
+    if (siteSessionToken(c.req.header("Cookie")) && c.req.header("Origin") !== "https://cutout.lilyco42.top") {
+      return c.json({ok:false,error:"请从作品库退出登录"}, 403);
+    }
     const token = extractSessionToken(c.req.header("Cookie"));
     if (token && c.env.MOJI_SOCIAL_HYPERDRIVE) {
       const tokenHash = await sha256(token);
@@ -305,6 +382,7 @@ export function createMojiAuthRoutes() {
       }).catch(() => {});
     }
     c.header("Set-Cookie", buildCookie(c.req.url, "", 0));
+    c.header("Set-Cookie", siteCookie("", 0), { append: true });
     return c.json({ ok: true });
   });
 
