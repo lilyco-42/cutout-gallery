@@ -47,13 +47,18 @@ export default function App() {
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(location.search).has("account_error"));
+  const [lilycoLogin, setLilycoLogin] = useState(false);
+  const [lilycoSession, setLilycoSession] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/session", { credentials: "include" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ ok?: boolean; user?: AuthUser | null }>) : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ ok?: boolean; user?: AuthUser | null; lilyco?: boolean; linkedSession?: boolean }>) : null))
       .then((d) => {
-        if (d?.ok && d.user) setCurrentUser(d.user);
+        if (!d?.ok) return;
+        if (d.user) setCurrentUser(d.user);
+        setLilycoLogin(Boolean(d.lilyco) && location.hostname === "cutout.lilyco42.top");
+        setLilycoSession(Boolean(d.linkedSession));
       })
       .catch(() => {});
   }, []);
@@ -61,6 +66,7 @@ export default function App() {
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
     setCurrentUser(null);
+    setLilycoSession(false);
   };
 
   const load = useCallback(async () => {
@@ -202,6 +208,9 @@ export default function App() {
               <div className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 text-xs font-semibold text-[var(--foreground)]">
                 <User className="h-3.5 w-3.5 text-[var(--primary)]" />
                 <span className="max-w-[96px] truncate">{currentUser.username}</span>
+                {lilycoLogin && !lilycoSession && (
+                  <a href="/api/auth/lilyco/start" className="flex min-h-11 items-center px-1.5 underline">关联账号</a>
+                )}
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -377,6 +386,7 @@ export default function App() {
         {authOpen && (
           <AuthModal
             open={authOpen}
+            lilycoLogin={lilycoLogin}
             onClose={() => setAuthOpen(false)}
             onSuccess={(user) => setCurrentUser(user)}
           />
