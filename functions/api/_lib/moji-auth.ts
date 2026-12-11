@@ -1,3 +1,4 @@
+import { communityUserId } from "./lilyco-community-link";
 import { acceptLilycoLogin, beginLilycoLogin, lilycoAccountEnabled, pendingHeader, type LilycoAccountBindings } from "./lilyco-account";
 import { Hono, type Context } from "hono";
 import postgres from "postgres";
@@ -227,28 +228,19 @@ async function issueSession(
 }
 
 async function resolveLilycoIdentity(
-  sql: ReturnType<typeof postgres>, subject: string, current: PublicUser | null,
+  sql: ReturnType<typeof postgres>, links: D1Database, subject: string, current: PublicUser | null,
 ) {
-  return sql.begin(async tx => {
-    const find = async () => (await tx<PublicUser[]>`
-      SELECT u.id,u.username FROM moji_social.moji_social_lilyco_accounts l
-      JOIN moji_social.social_users u ON u.id=l.user_id WHERE l.subject=${subject}
-    `)[0];
-    const linked = await find();
-    if (linked) return !current || current.id === linked.id ? linked : null;
-    const id = current?.id ?? "lilyco:" + subject;
-    if (!current) {
-      const username = "lyco_" + subject.replace(/-/g, "").slice(0, 19);
-      const unavailable = toHex(crypto.getRandomValues(new Uint8Array(32)));
-      await tx`INSERT INTO moji_social.social_users(id,username,password_hash,salt,created_at)
-        VALUES (${id},${username},${unavailable},${unavailable.slice(0, 32)},${nowSec()})
-        ON CONFLICT(id) DO NOTHING`;
-    }
-    await tx`INSERT INTO moji_social.moji_social_lilyco_accounts(subject,user_id)
-      VALUES (${subject},${id}) ON CONFLICT DO NOTHING`;
-    const identity = await find();
-    return identity?.id === id ? identity : null;
-  });
+  const id = await communityUserId(links, subject, current?.id);
+  if (!id) return null;
+  if (id === "lilyco:" + subject) {
+    const username = "lyco_" + subject.replace(/-/g, "").slice(0, 19);
+    const unavailable = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    await sql`INSERT INTO moji_social.social_users(id,username,password_hash,salt,created_at)
+      VALUES (${id},${username},${unavailable},${unavailable.slice(0, 32)},${nowSec()})
+      ON CONFLICT(id) DO NOTHING`;
+  }
+  const [identity] = await sql<PublicUser[]>`SELECT id,username FROM moji_social.social_users WHERE id=${id}`;
+  return identity ?? null;
 }
 
 export function createMojiAuthRoutes() {
@@ -285,7 +277,7 @@ export function createMojiAuthRoutes() {
     let session: Response | null = null;
     if (subject) {
       session = await withSql(c.env.MOJI_SOCIAL_HYPERDRIVE, async sql => {
-        const identity = await resolveLilycoIdentity(sql, subject, current);
+        const identity = await resolveLilycoIdentity(sql, c.env.LILYCO_COMMUNITY_LINKS!, subject, current);
         return identity ? issueSession(c, sql, identity, true) : null;
       }).catch(() => null);
     }

@@ -16,3 +16,12 @@ bucket_name = "cutout-gallery-media"
 [[hyperdrive]]
 binding = "MOJI_SOCIAL_HYPERDRIVE"
 id = "fc8bd3c8e5094108942363e896ba25ae"
+
+# Both resource apps resolve the same community profile for an issuer subject.
+[[d1_databases]]
+binding = "LILYCO_COMMUNITY_LINKS"
+database_name = "moji-catalog"
+database_id = "cd0683a2-7168-459f-ae99-6adf1588c83b"
+
+[vars]
+LILYCO_ACCOUNT_ENABLED = "1"
