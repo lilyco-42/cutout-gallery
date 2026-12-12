@@ -1,4 +1,3 @@
-import { communityUserId } from "./lilyco-community-link";
 import { acceptLilycoLogin, beginLilycoLogin, lilycoAccountEnabled, pendingHeader, type LilycoAccountBindings } from "./lilyco-account";
 import { Hono, type Context } from "hono";
 import postgres from "postgres";
@@ -227,22 +226,6 @@ async function issueSession(
   return c.json({ ok: true, user });
 }
 
-async function resolveLilycoIdentity(
-  sql: ReturnType<typeof postgres>, links: D1Database, subject: string, current: PublicUser | null,
-) {
-  const id = await communityUserId(links, subject, current?.id);
-  if (!id) return null;
-  if (id === "lilyco:" + subject) {
-    const username = "lyco_" + subject.replace(/-/g, "").slice(0, 19);
-    const unavailable = toHex(crypto.getRandomValues(new Uint8Array(32)));
-    await sql`INSERT INTO moji_social.social_users(id,username,password_hash,salt,created_at)
-      VALUES (${id},${username},${unavailable},${unavailable.slice(0, 32)},${nowSec()})
-      ON CONFLICT(id) DO NOTHING`;
-  }
-  const [identity] = await sql<PublicUser[]>`SELECT id,username FROM moji_social.social_users WHERE id=${id}`;
-  return identity ?? null;
-}
-
 export function createMojiAuthRoutes() {
   const auth = new Hono<{ Bindings: MojiAuthBindings }>();
 
@@ -273,13 +256,13 @@ export function createMojiAuthRoutes() {
     if (!lilycoAccountEnabled(c.env) || !c.env.MOJI_SOCIAL_HYPERDRIVE) return c.notFound();
     c.header("Referrer-Policy", "no-referrer");
     const current = await getMojiUser(c.env, c.req.header("Cookie"));
-    const subject = await acceptLilycoLogin(c.req.url, c.req.header("Cookie"), current).catch(() => null);
+    const cookies = c.req.header("Cookie");
+    const previous = current ? extractSessionToken(cookies) : null;
+    const identity = await acceptLilycoLogin(c.req.url, cookies, current, previous).catch(() => null);
     let session: Response | null = null;
-    if (subject) {
-      session = await withSql(c.env.MOJI_SOCIAL_HYPERDRIVE, async sql => {
-        const identity = await resolveLilycoIdentity(sql, c.env.LILYCO_COMMUNITY_LINKS!, subject, current);
-        return identity ? issueSession(c, sql, identity, true) : null;
-      }).catch(() => null);
+    if (identity && (!current || current.id === identity.id)) {
+      session = await withSql(c.env.MOJI_SOCIAL_HYPERDRIVE, sql => issueSession(c, sql, identity, true))
+        .catch(() => null);
     }
     if (!session?.ok) {
       c.header("Set-Cookie", pendingHeader("", 0));
