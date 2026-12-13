@@ -1,10 +1,10 @@
 @import "tailwindcss";
+@import "@lyco-team/lilyco-ui/styles.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /* ==========================================================================
- * @lyco-team/lilyco-ui Design Tokens (OKLCH + Luxury Metallic Pass + Motion)
- * Aligned with https://github.com/Lyco-team/lilyco-ui
+ * Cutout Pass Theme Tokens layered on top of @lyco-team/lilyco-ui/styles.css
  * ========================================================================== */
 :root {
   --radius: 1.25rem;
@@ -21,13 +21,6 @@
   --success: oklch(0.56 0.16 155);
   --rose: oklch(0.58 0.21 15);
   --amber: oklch(0.7 0.15 78);
-
-  /* @lyco-team/lilyco-ui Motion Curves */
-  --lilyco-ease-whip: cubic-bezier(0.99, 0.01, 0, 1.01);
-  --lilyco-ease-expo: cubic-bezier(0.76, 0.02, 0.15, 1);
-  --lilyco-ease-swift: cubic-bezier(0.79, 0.01, 0.25, 1);
-  --lilyco-ease-decel: cubic-bezier(0.2, 0.85, 0.07, 0.97);
-  --lilyco-ease-pop: cubic-bezier(0.3, 0.88, 0.12, 1.01);
 }
 
 .dark {
@@ -62,21 +55,6 @@ body {
   background-image:
     radial-gradient(ellipse 65% 40% at 50% -10%, rgba(212, 175, 55, 0.09), transparent 70%),
     radial-gradient(ellipse 45% 35% at 90% 10%, rgba(99, 102, 241, 0.06), transparent 65%);
-}
-
-/* @lyco-team/lilyco-ui MetallicPassCard Sheen */
-@keyframes card-sheen {
-  0% {
-    transform: translateX(-140%) skewX(-24deg);
-  }
-  55%,
-  100% {
-    transform: translateX(240%) skewX(-24deg);
-  }
-}
-
-.animate-card-sheen {
-  animation: card-sheen 5.2s ease-in-out infinite;
 }
 
 /* 3D Metallic Pass Flip System (direct-face rotation: zero preserve-3d hit-test bugs) */
