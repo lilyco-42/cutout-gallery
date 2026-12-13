@@ -1,5 +1,20 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Bookmark, Flame, LogIn, LogOut, Moon, Plus, Scale, Search, Sparkles, Sun, User } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bookmark,
+  Code2,
+  Flame,
+  LogIn,
+  LogOut,
+  Moon,
+  Plus,
+  Scale,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  User,
+} from "lucide-react";
 import type { CardItem, CreateCardReq } from "../shared/schema";
 import { fetchCards, publishCard, toggleBookmark, toggleLike } from "./lib/api";
 import { FlipPassCard } from "./components/FlipPassCard";
@@ -19,6 +34,7 @@ const AuthModal = lazy(() =>
 );
 
 const CLOUD_CACHE_KEY = "cutout_cloud_cache_v1";
+const AUTO_SYNC_GUARD_KEY = "cutout_lilyco_autosync_v1";
 
 function readCachedCloudCards(): CardItem[] {
   try {
@@ -28,6 +44,21 @@ function readCachedCloudCards(): CardItem[] {
     return Array.isArray(parsed) ? (parsed as CardItem[]) : [];
   } catch {
     return [];
+  }
+}
+
+function shouldAutoSyncLilyco(): boolean {
+  try {
+    if (location.hostname !== "cutout.lilyco42.top") return false;
+    const params = new URLSearchParams(location.search);
+    if (params.has("account_error")) return false;
+    if (sessionStorage.getItem(AUTO_SYNC_GUARD_KEY) === "1") return false;
+    if (params.get("sso") === "1" || params.get("sync") === "1") return true;
+    if (!document.referrer) return false;
+    const refHost = new URL(document.referrer).hostname.toLowerCase();
+    return refHost === "lilyco42.top" || refHost.endsWith(".lilyco42.top");
+  } catch {
+    return false;
   }
 }
 
@@ -53,12 +84,33 @@ export default function App() {
 
   useEffect(() => {
     fetch("/api/auth/session", { credentials: "include" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ ok?: boolean; user?: AuthUser | null; lilyco?: boolean; linkedSession?: boolean }>) : null))
+      .then((r) =>
+        r.ok
+          ? (r.json() as Promise<{
+              ok?: boolean;
+              user?: AuthUser | null;
+              lilyco?: boolean;
+              linkedSession?: boolean;
+            }>)
+          : null,
+      )
       .then((d) => {
         if (!d?.ok) return;
-        if (d.user) setCurrentUser(d.user);
-        setLilycoLogin(Boolean(d.lilyco) && location.hostname === "cutout.lilyco42.top");
+        const canLilyco = Boolean(d.lilyco) && location.hostname === "cutout.lilyco42.top";
+        setLilycoLogin(canLilyco);
         setLilycoSession(Boolean(d.linkedSession));
+        if (d.user) {
+          setCurrentUser(d.user);
+          return;
+        }
+        if (canLilyco && shouldAutoSyncLilyco()) {
+          try {
+            sessionStorage.setItem(AUTO_SYNC_GUARD_KEY, "1");
+          } catch {
+            // ignore storage errors
+          }
+          location.replace("/api/auth/lilyco/start");
+        }
       })
       .catch(() => {});
   }, []);
@@ -152,34 +204,55 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/85 backdrop-blur-md">
+    <div className="flex min-h-dvh flex-col">
+      {/* Sticky Top Header (aligned with @lyco-team/lilyco-ui) */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-base font-extrabold text-[var(--primary-foreground)]">
-              R
-            </div>
+            <a
+              href="https://lilyco42.top"
+              target="_blank"
+              rel="noreferrer"
+              title="返回 Lilyco 主站"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#141417] via-[#0B0B0D] to-[#1A1815] text-xs font-extrabold tracking-tight text-[#E6C875] no-underline shadow-inner transition hover:brightness-110"
+            >
+              L42
+            </a>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="m-0 text-base font-bold tracking-tight">Cutout Pass</h1>
-                <span className="rounded-full bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--primary)]">
+                <a
+                  href="https://lilyco42.top"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--gold-accent)] no-underline transition hover:border-[var(--primary)]"
+                >
                   lilyco42.top
-                </span>
+                </a>
+                <a
+                  href="/docs"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--muted-foreground)] no-underline transition hover:border-[var(--primary)] hover:text-[var(--foreground)] sm:inline-flex"
+                  title="OpenAPI 3.1 + Scalar 交互文档"
+                >
+                  <Code2 className="h-3 w-3" />
+                  OpenAPI
+                </a>
               </div>
               <p className="m-0 text-[11px] text-[var(--muted-foreground)]">
-                Rembg 抠图月卡社区 · 点击任意卡面 3D 翻面看参数
+                Rembg 抠图月卡社区 · @lyco-team/lilyco-ui · 点击卡面 3D 翻面看参数
               </p>
             </div>
           </div>
 
-          <div className="relative flex-1 min-w-[200px] max-w-md">
+          <div className="relative min-w-[200px] flex-1 max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索作品、作者、模型或标签…"
-              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] pr-3 pl-9 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] pr-3 pl-9 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)]"
             />
           </div>
 
@@ -199,17 +272,35 @@ export default function App() {
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] transition hover:border-[var(--primary)]"
               title="切换深浅主题"
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             {currentUser ? (
               <div className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 text-xs font-semibold text-[var(--foreground)]">
-                <User className="h-3.5 w-3.5 text-[var(--primary)]" />
+                <User className="h-3.5 w-3.5 text-[var(--gold-accent)]" />
                 <span className="max-w-[96px] truncate">{currentUser.username}</span>
-                {lilycoLogin && !lilycoSession && (
-                  <a href="/api/auth/lilyco/start" className="flex min-h-11 items-center px-1.5 underline">关联账号</a>
+                {lilycoSession ? (
+                  <a
+                    href="https://lilyco42.top/account/"
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Lilyco 统一账号已同步，前往账户中心"
+                    className="inline-flex items-center gap-0.5 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6C875] no-underline"
+                  >
+                    <ShieldCheck className="h-2.5 w-2.5" />
+                    已同步
+                  </a>
+                ) : (
+                  lilycoLogin && (
+                    <a
+                      href="/api/auth/lilyco/start"
+                      className="inline-flex items-center gap-0.5 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/15 px-2 py-0.5 text-[10px] font-semibold text-[#E6C875] no-underline hover:brightness-110"
+                    >
+                      同步 Lilyco
+                    </a>
+                  )
                 )}
                 <button
                   type="button"
@@ -218,6 +309,24 @@ export default function App() {
                   className="ml-0.5 rounded p-0.5 text-[var(--muted-foreground)] hover:text-[var(--rose)]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : lilycoLogin ? (
+              <div className="inline-flex items-center gap-1.5">
+                <a
+                  href="/api/auth/lilyco/start"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#141417] via-[#1b1915] to-[#141417] px-3 text-xs font-semibold text-[#E6C875] no-underline shadow-sm transition hover:brightness-110"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  同步 Lilyco 账号
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setAuthOpen(true)}
+                  title="更多登录方式"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--muted-foreground)] transition hover:border-[var(--primary)] hover:text-[var(--foreground)]"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
                 </button>
               </div>
             ) : (
@@ -233,7 +342,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => (currentUser ? setPublishOpen(true) : setAuthOpen(true))}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-foreground)] transition hover:opacity-90"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-xs font-bold text-[var(--primary-foreground)] transition hover:brightness-105"
             >
               <Plus className="h-4 w-4" />
               发布作品卡
@@ -303,8 +412,8 @@ export default function App() {
         </div>
       </header>
 
-      {/* Pinterest Masonry Grid of 3D Flip Pass Cards */}
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      {/* Pinterest Masonry Grid of 3D Metallic Flip Pass Cards */}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
         {loading && cards.length === 0 ? (
           <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[0, 1, 2, 3].map((n) => (
@@ -337,6 +446,38 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Lilyco Unified Ecosystem Footer (OpenAPI 3.1 · OpenUI · lilyco-ui) */}
+      <footer className="mt-8 border-t border-[var(--border)] bg-[var(--card)]/50">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[var(--muted-foreground)]">
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-semibold text-[var(--gold-accent)]">L42</span>
+            <span>Cutout Pass · Lilyco 生态统一开发框架</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+            <a href="/docs" target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 hover:text-[var(--foreground)]">
+              Scalar /docs <ArrowUpRight className="h-3 w-3" />
+            </a>
+            <a href="/openapi.json" target="_blank" rel="noreferrer" className="hover:text-[var(--foreground)]">
+              /openapi.json
+            </a>
+            <a href="/api/openui" target="_blank" rel="noreferrer" className="hover:text-[var(--foreground)]">
+              /api/openui
+            </a>
+            <a href="/llms.txt" target="_blank" rel="noreferrer" className="hover:text-[var(--foreground)]">
+              /llms.txt
+            </a>
+            <a
+              href="https://github.com/Lyco-team/lilyco-ui"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 text-[var(--gold-accent)] hover:brightness-110"
+            >
+              @lyco-team/lilyco-ui <ArrowUpRight className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+      </footer>
 
       {compareCards.length > 0 && (
         <div className="fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-[var(--primary)] bg-[var(--card)]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
