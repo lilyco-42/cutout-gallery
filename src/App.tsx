@@ -4,6 +4,7 @@ import {
   Bookmark,
   Code2,
   Flame,
+  Layers,
   LogIn,
   LogOut,
   Moon,
@@ -31,6 +32,9 @@ const CompareModal = lazy(() =>
 );
 const AuthModal = lazy(() =>
   import("./components/AuthModal").then((m) => ({ default: m.AuthModal })),
+);
+const OpenUiModal = lazy(() =>
+  import("./components/OpenUiModal").then((m) => ({ default: m.OpenUiModal })),
 );
 
 const CLOUD_CACHE_KEY = "cutout_cloud_cache_v1";
@@ -79,6 +83,7 @@ export default function App() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(location.search).has("account_error"));
+  const [openUiOpen, setOpenUiOpen] = useState(false);
   const [lilycoLogin, setLilycoLogin] = useState(false);
   const [lilycoSession, setLilycoSession] = useState(false);
 
@@ -205,58 +210,122 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      {/* Sticky Top Header (aligned with @lyco-team/lilyco-ui) */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <a
-              href="https://lilyco42.top"
-              target="_blank"
-              rel="noreferrer"
-              title="返回 Lilyco 主站"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#141417] via-[#0B0B0D] to-[#1A1815] text-xs font-extrabold tracking-tight text-[#E6C875] no-underline shadow-inner transition hover:brightness-110"
-            >
-              L42
-            </a>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="m-0 text-base font-bold tracking-tight">Cutout Pass</h1>
-                <a
-                  href="https://lilyco42.top"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--gold-accent)] no-underline transition hover:border-[var(--primary)]"
-                >
-                  lilyco42.top
-                </a>
-                <a
-                  href="/docs"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--muted-foreground)] no-underline transition hover:border-[var(--primary)] hover:text-[var(--foreground)] sm:inline-flex"
-                  title="OpenAPI 3.1 + Scalar 交互文档"
-                >
-                  <Code2 className="h-3 w-3" />
-                  OpenAPI
-                </a>
+      {/* Sticky Top Header (Mobile-first responsive + @lyco-team/lilyco-ui) */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3">
+          {/* Brand + Mobile Quick Actions Row */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <a
+                href="https://lilyco42.top"
+                target="_blank"
+                rel="noreferrer"
+                title="返回 Lilyco 主站"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#141417] via-[#0B0B0D] to-[#1A1815] text-[11px] font-extrabold tracking-tight text-[#E6C875] no-underline shadow-inner transition hover:brightness-110 sm:h-9 sm:w-9 sm:text-xs"
+              >
+                L42
+              </a>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <h1 className="m-0 truncate text-sm font-bold tracking-tight sm:text-base">
+                    Cutout Pass
+                  </h1>
+                  <a
+                    href="https://lilyco42.top"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hidden rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--gold-accent)] no-underline transition hover:border-[var(--primary)] md:inline"
+                  >
+                    lilyco42.top
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setOpenUiOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--gold-accent)] transition hover:brightness-110"
+                    title="打开 OpenUI 组件实时展示"
+                  >
+                    <Layers className="h-2.5 w-2.5" />
+                    OpenUI
+                  </button>
+                  <a
+                    href="/docs"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--muted-foreground)] no-underline transition hover:border-[var(--primary)] hover:text-[var(--foreground)] lg:inline-flex"
+                    title="OpenAPI 3.1 + Scalar 交互文档"
+                  >
+                    <Code2 className="h-3 w-3" />
+                    OpenAPI
+                  </a>
+                </div>
+                <p className="m-0 hidden text-[11px] text-[var(--muted-foreground)] sm:block">
+                  Rembg 抠图月卡社区 · @lyco-team/lilyco-ui · 点击卡面 3D 翻面看参数
+                </p>
               </div>
-              <p className="m-0 text-[11px] text-[var(--muted-foreground)]">
-                Rembg 抠图月卡社区 · @lyco-team/lilyco-ui · 点击卡面 3D 翻面看参数
-              </p>
+            </div>
+
+            {/* Mobile-only right compact actions */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+              <button
+                type="button"
+                onClick={() => setDark((d) => !d)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]"
+                aria-label="切换深浅主题"
+              >
+                {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              </button>
+              {currentUser ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title={`已登录 ${currentUser.username}，点击退出`}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] px-2 text-[11px] font-semibold text-[var(--foreground)]"
+                >
+                  <User className="h-3 w-3 text-[var(--gold-accent)]" />
+                  <span className="max-w-[56px] truncate">{currentUser.username}</span>
+                </button>
+              ) : lilycoLogin ? (
+                <a
+                  href="/api/auth/lilyco/start"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#D4AF37]/45 bg-[#141417] px-2 text-[11px] font-semibold text-[#E6C875] no-underline"
+                >
+                  <ShieldCheck className="h-3 w-3" />
+                  同步
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAuthOpen(true)}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] px-2 text-[11px] font-semibold text-[var(--foreground)]"
+                >
+                  <LogIn className="h-3 w-3" />
+                  登录
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => (currentUser ? setPublishOpen(true) : setAuthOpen(true))}
+                className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-bold text-[var(--primary-foreground)]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                发布
+              </button>
             </div>
           </div>
 
-          <div className="relative min-w-[200px] flex-1 max-w-md">
+          {/* Search Input (full-width on mobile, centered flex-1 on desktop) */}
+          <div className="relative w-full sm:min-w-[180px] sm:flex-1 sm:max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索作品、作者、模型或标签…"
-              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] pr-3 pl-9 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)]"
+              className="h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] pr-3 pl-9 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] sm:h-10"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Desktop Actions */}
+          <div className="hidden shrink-0 items-center gap-2 sm:flex">
             <button
               type="button"
               onClick={() => setOnlyBookmarked((v) => !v)}
@@ -351,8 +420,20 @@ export default function App() {
         </div>
 
         {/* Filter & Tag Bar */}
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 overflow-x-auto px-4 pb-2.5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 overflow-x-auto px-3 pb-2 sm:gap-3 sm:px-4 sm:pb-2.5">
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setOnlyBookmarked((v) => !v)}
+              className={`inline-flex whitespace-nowrap items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition sm:hidden ${
+                onlyBookmarked
+                  ? "bg-amber-500/20 text-[var(--amber)]"
+                  : "bg-[var(--secondary)] text-[var(--muted-foreground)]"
+              }`}
+            >
+              <Bookmark className="h-3 w-3" />
+              收藏
+            </button>
             <button
               type="button"
               onClick={() => setActiveTag("")}
@@ -461,6 +542,13 @@ export default function App() {
             <a href="/openapi.json" target="_blank" rel="noreferrer" className="hover:text-[var(--foreground)]">
               /openapi.json
             </a>
+            <button
+              type="button"
+              onClick={() => setOpenUiOpen(true)}
+              className="inline-flex items-center gap-1 text-[var(--gold-accent)] hover:underline"
+            >
+              OpenUI 组件展示
+            </button>
             <a href="/api/openui" target="_blank" rel="noreferrer" className="hover:text-[var(--foreground)]">
               /api/openui
             </a>
@@ -531,6 +619,9 @@ export default function App() {
             onClose={() => setAuthOpen(false)}
             onSuccess={(user) => setCurrentUser(user)}
           />
+        )}
+        {openUiOpen && (
+          <OpenUiModal open={openUiOpen} onClose={() => setOpenUiOpen(false)} />
         )}
         {commentCard && (
           <CommentDrawer
