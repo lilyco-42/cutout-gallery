@@ -189,7 +189,7 @@ export function FlipPassCard({
             fetchPriority="low"
             decoding="async"
             onLoad={() => setImgLoaded(true)}
-            className={`mx-auto h-[290px] w-full object-contain transition-opacity duration-300 ${
+            className={`mx-auto h-[220px] w-full object-contain transition-opacity duration-300 sm:h-[290px] ${
               imgLoaded ? "opacity-100" : "opacity-0"
             }`}
           />
