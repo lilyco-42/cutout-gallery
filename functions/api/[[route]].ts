@@ -11,6 +11,8 @@ import {
 import { createMojiAuthRoutes, getMojiUser, type MojiAuthBindings } from "./_lib/moji-auth";
 import { memoDelete, memoOnce } from "./_lib/memo";
 import { purgeEdgeCache, withEdgeCache } from "./_lib/edge";
+import { buildOpenApiSpec } from "./_lib/openapi";
+import { buildOpenUiSnapshot } from "./_lib/openui";
 
 interface Env extends MojiAuthBindings {
   DB: D1Database;
@@ -185,7 +187,36 @@ function filterCards(
   return out.slice(0, 80);
 }
 
-app.get("/health", (c) => c.json({ ok: true, service: "cutout-gallery" }));
+app.get("/health", (c) =>
+  c.json({
+    ok: true,
+    service: "cutout-gallery",
+    openapi: "/openapi.json",
+    docs: "/docs",
+    openui: "/api/openui",
+    ui_kit: "@lyco-team/lilyco-ui",
+  }),
+);
+
+app.get("/openapi.json", (c) => {
+  const origin = new URL(c.req.url).origin;
+  c.header("Cache-Control", "public, max-age=300");
+  return c.json(buildOpenApiSpec(origin));
+});
+
+app.get("/openui", async (c) => {
+  const origin = new URL(c.req.url).origin;
+  const popular = c.req.query("sort") === "popular";
+  const limitRaw = Number(c.req.query("limit") || "6");
+  const limit = Number.isFinite(limitRaw) ? Math.min(24, Math.max(1, Math.floor(limitRaw))) : 6;
+  const st = await loadR2State(c.env.MEDIA);
+  const items = filterCards(
+    st.cards.map((card) => ({ ...card, liked: false, bookmarked: false })),
+    { q: "", tag: "", model: "", onlyBookmarked: false, popular },
+  ).slice(0, limit);
+  c.header("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
+  return c.json(buildOpenUiSnapshot(items, origin));
+});
 
 app.route("/auth", createMojiAuthRoutes());
 
