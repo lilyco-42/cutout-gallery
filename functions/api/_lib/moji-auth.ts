@@ -1,3 +1,4 @@
+import { html } from "hono/html";
 import { acceptLilycoLogin, beginLilycoLogin, lilycoAccountEnabled, pendingHeader, type LilycoAccountBindings } from "./lilyco-account";
 import { Hono, type Context } from "hono";
 import postgres from "postgres";
@@ -243,10 +244,30 @@ export function createMojiAuthRoutes() {
     return c.json({ ok: true, user, unified: true, lilyco, linkedSession: Boolean(user && siteSessionToken(c.req.header("Cookie"))) });
   });
 
-  auth.get("/lilyco/start", async c => {
+  auth.on(["GET", "POST"], "/lilyco/start", async c => {
     if (!lilycoAccountEnabled(c.env) || !c.env.MOJI_SOCIAL_HYPERDRIVE) return c.notFound();
-    c.header("Referrer-Policy", "no-referrer");
     const current = await getMojiUser(c.env, c.req.header("Cookie"));
+    if (c.req.method === "POST") {
+      if (c.req.header("Origin") !== "https://cutout.lilyco42.top" || !current ||
+          c.req.header("Content-Type") !== "application/x-www-form-urlencoded" ||
+          (await c.req.parseBody()).profile !== current.id) {
+        return c.text("账号发生变化，请重新进入登录页面。", 403);
+      }
+    } else if (current && !siteSessionToken(c.req.header("Cookie"))) {
+      c.header("Content-Security-Policy", "frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+      c.header("Referrer-Policy", "same-origin");
+      return c.html(html`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>确认关联 Lilyco 账号</title>
+        <main style="max-width:28rem;margin:12vh auto;padding:20px;font:16px/1.7 system-ui;overflow-wrap:anywhere">
+        <h2>关联已有作品库账号</h2>
+        <p>你正在使用 <strong>${current.username}</strong>。继续后，该账号将关联到本浏览器当前登录或接下来登录的 Lilyco 账号。</p>
+        <p>如果两个账号不都属于你，请取消并先退出原账号。</p>
+        <form method="post"><input type="hidden" name="profile" value="${current.id}">
+        <button style="min-height:44px;padding:0 20px;font-size:16px">确认关联并继续</button>
+        <a style="padding:12px" href="/">取消</a></form></main></html>`);
+    }
+    c.header("Referrer-Policy", "no-referrer");
     const start = await beginLilycoLogin(current);
     c.header("Set-Cookie", start.cookie);
     return c.redirect(start.redirect, 303);
@@ -349,12 +370,17 @@ export function createMojiAuthRoutes() {
       return c.json({ok:false,error:"请从作品库退出登录"}, 403);
     }
     const token = extractSessionToken(c.req.header("Cookie"));
-    if (token && c.env.MOJI_SOCIAL_HYPERDRIVE) {
+    if (token) {
+      if (!c.env.MOJI_SOCIAL_HYPERDRIVE) return c.json({ok:false,error:"暂时无法注销会话"}, 503);
       const tokenHash = await sha256(token);
+      try {
+        await withSql(c.env.MOJI_SOCIAL_HYPERDRIVE, async (sql) => {
+          await sql`DELETE FROM moji_social.social_sessions WHERE token_hash = ${tokenHash}`;
+        });
+      } catch {
+        return c.json({ok:false,error:"注销失败，请稍后重试"}, 503);
+      }
       memoDelete(`sess:${tokenHash}`);
-      await withSql(c.env.MOJI_SOCIAL_HYPERDRIVE, async (sql) => {
-        await sql`DELETE FROM moji_social.social_sessions WHERE token_hash = ${tokenHash}`;
-      }).catch(() => {});
     }
     c.header("Set-Cookie", buildCookie(c.req.url, "", 0));
     c.header("Set-Cookie", siteCookie("", 0), { append: true });

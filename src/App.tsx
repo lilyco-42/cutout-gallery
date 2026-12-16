@@ -121,7 +121,11 @@ export default function App() {
   }, []);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
+    const response = await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => null);
+    if (!response?.ok || (await response.json<{ok?:boolean}>().catch(() => null))?.ok !== true) {
+      window.alert("暂时无法退出，请稍后重试。");
+      return;
+    }
     setCurrentUser(null);
     setLilycoSession(false);
   };
