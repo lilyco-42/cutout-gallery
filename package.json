@@ -12,7 +12,8 @@
     "deploy": "npm run build && wrangler pages deploy dist --project-name cutout-gallery --branch main"
   },
   "dependencies": {
-    "@lyco-team/lilyco-ui": "^0.2.0",
+    "@lyco-team/lilyco-shell": "file:vendor/lyco-team-lilyco-shell-0.1.0.tgz",
+    "@lyco-team/lilyco-ui": "0.8.0",
     "hono": "^4.9.0",
     "lucide-react": "^0.469.0",
     "postgres": "^4.2.0",

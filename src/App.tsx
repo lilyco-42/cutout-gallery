@@ -1,19 +1,18 @@
+import {Shell,type Lang} from "@lyco-team/lilyco-shell";
+import "@lyco-team/lilyco-ui/clarity.css";
+import "@lyco-team/lilyco-shell/style.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Bookmark,
-  Code2,
   Flame,
-  Layers,
   LogIn,
   LogOut,
-  Moon,
   Plus,
   Scale,
   Search,
   ShieldCheck,
   Sparkles,
-  Sun,
   User,
 } from "lucide-react";
 import type { CardItem, CreateCardReq } from "../shared/schema";
@@ -76,7 +75,11 @@ export default function App() {
   const [activeTag, setActiveTag] = useState("");
   const [sort, setSort] = useState<"latest" | "popular">("latest");
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
-  const [dark, setDark] = useState(true);
+  const [lang,setLang]=useState<Lang>(() => {
+    try {const saved=localStorage.getItem("lyco.language"); if(saved==="en"||saved==="zh")return saved} catch {}
+    return navigator.language.startsWith("zh")?"zh":"en"
+  });
+  const zh=lang==="zh";
   const [publishOpen, setPublishOpen] = useState(false);
   const [commentCard, setCommentCard] = useState<CardItem | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -157,8 +160,9 @@ export default function App() {
   }, [load]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
+    document.documentElement.lang=zh?"zh-CN":"en";
+    try{localStorage.setItem("lyco.language",lang)}catch{}
+  }, [lang,zh]);
 
   const stats = useMemo(
     () => ({
@@ -216,68 +220,24 @@ export default function App() {
     <div className="flex min-h-dvh flex-col">
       {/* Sticky Top Header (Mobile-first responsive + @lyco-team/lilyco-ui) */}
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3">
-          {/* Brand + Mobile Quick Actions Row */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <a
-                href="https://lilyco42.top"
-                target="_blank"
-                rel="noreferrer"
-                title="返回 Lilyco 主站"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#141417] via-[#0B0B0D] to-[#1A1815] text-[11px] font-extrabold tracking-tight text-[#E6C875] no-underline shadow-inner transition hover:brightness-110 sm:h-9 sm:w-9 sm:text-xs"
-              >
-                L42
-              </a>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <h1 className="m-0 truncate text-sm font-bold tracking-tight sm:text-base">
-                    Cutout Pass
-                  </h1>
-                  <a
-                    href="https://lilyco42.top"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hidden rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--gold-accent)] no-underline transition hover:border-[var(--primary)] md:inline"
-                  >
-                    lilyco42.top
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setOpenUiOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--gold-accent)] transition hover:brightness-110"
-                    title="打开 OpenUI 组件实时展示"
-                  >
-                    <Layers className="h-2.5 w-2.5" />
-                    OpenUI
-                  </button>
-                  <a
-                    href="/docs"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--muted-foreground)] no-underline transition hover:border-[var(--primary)] hover:text-[var(--foreground)] lg:inline-flex"
-                    title="OpenAPI 3.1 + Scalar 交互文档"
-                  >
-                    <Code2 className="h-3 w-3" />
-                    OpenAPI
-                  </a>
-                </div>
-                <p className="m-0 hidden text-[11px] text-[var(--muted-foreground)] sm:block">
-                  Rembg 抠图月卡社区 · @lyco-team/lilyco-ui · 点击卡面 3D 翻面看参数
-                </p>
-              </div>
-            </div>
-
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3 lg:px-4 lg:py-3">
+          <div className="flex min-w-0 items-center justify-between gap-1">
+            <a className="flex min-w-0 items-center gap-2 text-sm font-semibold" href="https://lilyco42.top/" aria-label="Lilyco">
+              <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-lg text-[var(--primary-foreground)]">L</span>
+              <h1 className="truncate">{zh?"抠图作品库":"Cutout Pass"}</h1>
+            </a>
+            <Shell app="cutout" lang={lang} onLang={setLang} nodes={[
+              {id:"search",run:()=>requestAnimationFrame(()=>document.getElementById("cut-search")?.focus())},
+              {id:"publish",run:()=>currentUser?setPublishOpen(true):setAuthOpen(true)},
+              {id:"saved",run:()=>setOnlyBookmarked(v=>!v)},
+              {id:"latest",run:()=>setSort("latest")},
+              {id:"popular",run:()=>setSort("popular")},
+              ...(!currentUser?[{id:"login",run:()=>setAuthOpen(true)}]:[]),
+              {id:"openui",run:()=>setOpenUiOpen(true)}
+            ]}/>
             {/* Mobile-only right compact actions */}
-            <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
-              <button
-                type="button"
-                onClick={() => setDark((d) => !d)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]"
-                aria-label="切换深浅主题"
-              >
-                {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              </button>
+            <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+
               {currentUser ? (
                 <button
                   type="button"
@@ -291,10 +251,10 @@ export default function App() {
               ) : lilycoLogin ? (
                 <a
                   href="/api/auth/lilyco/start"
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#D4AF37]/45 bg-[#141417] px-2 text-[11px] font-semibold text-[#E6C875] no-underline"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-2 text-xs font-semibold text-[var(--primary)]"
                 >
                   <ShieldCheck className="h-3 w-3" />
-                  同步
+                  {zh?"登录":"Login"}
                 </a>
               ) : (
                 <button
@@ -303,7 +263,7 @@ export default function App() {
                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] px-2 text-[11px] font-semibold text-[var(--foreground)]"
                 >
                   <LogIn className="h-3 w-3" />
-                  登录
+                  {zh?"登录":"Login"}
                 </button>
               )}
               <button
@@ -312,24 +272,26 @@ export default function App() {
                 className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-bold text-[var(--primary-foreground)]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                发布
+                {zh?"发布":"Post"}
               </button>
             </div>
           </div>
 
           {/* Search Input (full-width on mobile, centered flex-1 on desktop) */}
-          <div className="relative w-full sm:min-w-[180px] sm:flex-1 sm:max-w-md">
+          <div className="relative w-full lg:min-w-[180px] lg:flex-1 lg:max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索作品、作者、模型或标签…"
-              className="h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] pr-3 pl-9 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] sm:h-10"
+              id="cut-search"
+              aria-label={zh?"搜索作品":"Search works"}
+              placeholder={zh?"搜索作品、作者、模型或标签…":"Search works, creators, models or tags…"}
+              className="h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] pr-3 pl-9 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] lg:h-10"
             />
           </div>
 
           {/* Desktop Actions */}
-          <div className="hidden shrink-0 items-center gap-2 sm:flex">
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
             <button
               type="button"
               onClick={() => setOnlyBookmarked((v) => !v)}
@@ -340,16 +302,9 @@ export default function App() {
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" />
-              收藏夹
+              {zh?"收藏夹":"Favorites"}
             </button>
-            <button
-              type="button"
-              onClick={() => setDark((d) => !d)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] transition hover:border-[var(--primary)]"
-              title="切换深浅主题"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+
             {currentUser ? (
               <div className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 text-xs font-semibold text-[var(--foreground)]">
                 <User className="h-3.5 w-3.5 text-[var(--gold-accent)]" />
@@ -388,10 +343,10 @@ export default function App() {
               <div className="inline-flex items-center gap-1.5">
                 <a
                   href="/api/auth/lilyco/start"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#141417] via-[#1b1915] to-[#141417] px-3 text-xs font-semibold text-[#E6C875] no-underline shadow-sm transition hover:brightness-110"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 text-xs font-semibold text-[var(--primary)]"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  同步 Lilyco 账号
+                  {zh?"Lilyco 登录":"Lilyco login"}
                 </a>
                 <button
                   type="button"
@@ -409,7 +364,7 @@ export default function App() {
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--secondary)] px-3 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)]"
               >
                 <LogIn className="h-3.5 w-3.5" />
-                登录
+                {zh?"登录":"Login"}
               </button>
             )}
             <button
@@ -418,26 +373,31 @@ export default function App() {
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-xs font-bold text-[var(--primary-foreground)] transition hover:brightness-105"
             >
               <Plus className="h-4 w-4" />
-              发布作品卡
+              {zh?"发布作品卡":"Publish"}
             </button>
           </div>
         </div>
 
         {/* Filter & Tag Bar */}
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 overflow-x-auto px-3 pb-2 sm:gap-3 sm:px-4 sm:pb-2.5">
-          <div className="flex items-center gap-1.5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 flex-wrap px-3 pb-2 lg:gap-3 lg:px-4 lg:pb-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1">
             <button
               type="button"
               onClick={() => setOnlyBookmarked((v) => !v)}
-              className={`inline-flex whitespace-nowrap items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition sm:hidden ${
+              className={`inline-flex whitespace-nowrap items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition lg:hidden ${
                 onlyBookmarked
                   ? "bg-amber-500/20 text-[var(--amber)]"
                   : "bg-[var(--secondary)] text-[var(--muted-foreground)]"
               }`}
             >
               <Bookmark className="h-3 w-3" />
-              收藏
+              {zh?"收藏":"Saved"}
             </button>
+            <select className="min-h-11 min-w-0 max-w-36 flex-1 rounded-xl bg-[var(--secondary)] px-2 text-sm xl:hidden" aria-label={zh?"筛选标签":"Filter by tag"} value={activeTag} onChange={e=>setActiveTag(e.target.value)}>
+              <option value="">{zh?"全部":"All"} ({stats.total})</option>
+              {HOT_TAGS.map(tag=><option value={tag} key={tag}>#{tag}</option>)}
+            </select>
+            <div className="hidden flex-wrap gap-1 xl:flex">
             <button
               type="button"
               onClick={() => setActiveTag("")}
@@ -447,7 +407,7 @@ export default function App() {
                   : "bg-[var(--secondary)] text-[var(--muted-foreground)]"
               }`}
             >
-              全部 ({stats.total})
+              {zh?"全部":"All"} ({stats.total})
             </button>
             {HOT_TAGS.map((tag) => (
               <button
@@ -463,34 +423,35 @@ export default function App() {
                 #{tag}
               </button>
             ))}
+            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 text-xs">
+          <div className="flex shrink-0 items-center gap-0 text-xs">
             <button
               type="button"
               onClick={() => setSort("latest")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold ${
+              className={`inline-flex items-center gap-1 rounded-lg px-1.5 py-1 font-semibold ${
                 sort === "latest"
                   ? "bg-[var(--secondary)] text-[var(--primary)]"
                   : "text-[var(--muted-foreground)]"
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              最新
+              {zh?"最新":"Latest"}
             </button>
             <button
               type="button"
               onClick={() => setSort("popular")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold ${
+              className={`inline-flex items-center gap-1 rounded-lg px-1.5 py-1 font-semibold ${
                 sort === "popular"
                   ? "bg-[var(--secondary)] text-[var(--rose)]"
                   : "text-[var(--muted-foreground)]"
               }`}
             >
               <Flame className="h-3.5 w-3.5" />
-              热门
+              {zh?"热门":"Popular"}
             </button>
-            <span className="hidden rounded-md border border-[var(--border)] px-2 py-0.5 font-mono text-[10px] text-[var(--muted-foreground)] sm:inline">
+            <span className="hidden rounded-md border border-[var(--border)] px-2 py-0.5 font-mono text-[10px] text-[var(--muted-foreground)] lg:inline">
               {mode === "cloud" ? "CF D1+R2" : "LOCAL DEMO"} · ♥ {stats.likes}
             </span>
           </div>
@@ -498,7 +459,7 @@ export default function App() {
       </header>
 
       {/* Pinterest Masonry Grid of 3D Metallic Flip Pass Cards */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
+      <main tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
         {loading && cards.length === 0 ? (
           <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[0, 1, 2, 3].map((n) => (
