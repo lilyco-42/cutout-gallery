@@ -4,57 +4,56 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ==========================================================================
- * Cutout Pass Theme Tokens layered on top of @lyco-team/lilyco-ui/styles.css
+ * Cutout Pass — Material 3 light-dark() + Studio token layer
+ * Aligns cutout.lilyco42.top with lilyco42.top & @lyco-team/lilyco-ui v0.9.0
  * ========================================================================== */
 :root {
+  color-scheme: light dark;
   --radius: 1.25rem;
-  --background: oklch(0.985 0.003 260);
-  --foreground: oklch(0.16 0.012 260);
-  --card: oklch(1 0 0);
-  --card-elevated: oklch(0.968 0.004 260);
-  --primary: oklch(0.24 0.015 260);
-  --primary-foreground: oklch(0.98 0.005 85);
-  --gold-accent: #c8a24b;
-  --secondary: oklch(0.945 0.006 260);
-  --muted-foreground: oklch(0.47 0.012 260);
-  --border: oklch(0.885 0.008 260);
-  --success: oklch(0.56 0.16 155);
-  --rose: oklch(0.58 0.21 15);
-  --amber: oklch(0.7 0.15 78);
+  --background: light-dark(#fcfcfc, #141313);
+  --foreground: light-dark(#1c1b1b, #e5e2e1);
+  --card: light-dark(#ffffff, #1e1f20);
+  --card-elevated: light-dark(#f0f4f9, #282a2c);
+  --primary: light-dark(#1c1b1b, #e6c875);
+  --primary-foreground: light-dark(#ffffff, #141313);
+  --gold-accent: light-dark(#9a6f1a, #e6c875);
+  --secondary: light-dark(#f0f4f9, #242527);
+  --muted-foreground: light-dark(#45474a, #a6a8ad);
+  --border: light-dark(rgba(28, 28, 28, 0.1), rgba(255, 255, 255, 0.1));
+  --focus-ring: light-dark(#1157ce, #a1c9ff);
+  --success: light-dark(#006c35, #80da88);
+  --rose: light-dark(#ba1a1a, #ffb4ab);
+  --amber: light-dark(#8f4e06, #fcbd00);
 }
 
-.dark {
-  --background: #09090b;
-  --foreground: #f5f5f7;
-  --card: #121216;
-  --card-elevated: #19191f;
-  --primary: #e6c875;
-  --primary-foreground: #12110e;
-  --gold-accent: #e6c875;
-  --secondary: #1b1b22;
-  --muted-foreground: #9a9aa6;
-  --border: rgba(212, 175, 55, 0.2);
-  --success: #4ade80;
-  --rose: #fb7185;
-  --amber: #e6c875;
+:root[data-mode="light"],
+:root[data-ly-mode="light"] {
+  color-scheme: light;
+}
+
+.dark,
+:root[data-mode="dark"],
+:root[data-ly-mode="dark"] {
+  color-scheme: dark;
 }
 
 html,
 body {
   margin: 0;
   padding: 0;
-  min-height: 100dvh;
+  min-block-size: 100dvh;
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-  overflow-x: hidden;
+  font-family: "Google Sans Flex", "Inter", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-optical-sizing: auto;
+  overflow-x: clip;
+  touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
 }
 
-.dark body {
-  background-image:
-    radial-gradient(ellipse 65% 40% at 50% -10%, rgba(212, 175, 55, 0.09), transparent 70%),
-    radial-gradient(ellipse 45% 35% at 90% 10%, rgba(99, 102, 241, 0.06), transparent 65%);
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* 3D Metallic Pass Flip System (direct-face rotation: zero preserve-3d hit-test bugs) */
@@ -68,12 +67,10 @@ body {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transition:
-    transform 0.48s var(--lilyco-ease-decel),
-    box-shadow 0.32s var(--lilyco-ease-decel);
+    transform 0.48s var(--lilyco-ease-decel, cubic-bezier(0.2, 0.85, 0.07, 0.97)),
+    box-shadow 0.32s var(--lilyco-ease-decel, cubic-bezier(0.2, 0.85, 0.07, 0.97));
 }
 
-.flip-scene:hover .flip-face,
-.flip-scene:hover .flip-back,
 .flip-scene.is-flipped .flip-face,
 .flip-scene.is-flipped .flip-back {
   will-change: transform;
@@ -85,8 +82,16 @@ body {
   z-index: 2;
 }
 
-.flip-scene:not(.is-flipped):hover .flip-face {
-  transform: translateY(-3px);
+@media (hover: hover) and (pointer: fine) {
+  .flip-scene:hover .flip-face,
+  .flip-scene:hover .flip-back {
+    will-change: transform;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .flip-scene:not(.is-flipped):hover .flip-face {
+      transform: translateY(-3px);
+    }
+  }
 }
 
 .flip-back {
@@ -108,21 +113,21 @@ body {
   pointer-events: auto;
 }
 
-/* Metallic Pass & Modal Surfaces (aligned with @lyco-team/lilyco-ui) */
+/* Metallic Pass & Modal Surfaces */
 .pass-card-shell {
   background: linear-gradient(155deg, var(--card) 0%, var(--card-elevated) 100%);
   border: 1px solid var(--border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 18px 36px -18px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.07)),
+    0 12px 28px -14px light-dark(rgba(28, 28, 28, 0.14), rgba(0, 0, 0, 0.6));
 }
 
 .lilyco-modal-shell {
   background: linear-gradient(155deg, var(--card) 0%, var(--card-elevated) 100%);
   border: 1px solid var(--border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 24px 60px -16px rgba(0, 0, 0, 0.78);
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.09)),
+    0 24px 60px -16px light-dark(rgba(15, 23, 42, 0.22), rgba(0, 0, 0, 0.72));
 }
 
 .pass-sheen {
@@ -166,15 +171,42 @@ body {
     #0b0b0d;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-card-sheen {
-    animation: none;
+@media (pointer: coarse) {
+  header button,
+  header a {
+    min-block-size: 48px;
+  }
+  #cut-search {
+    font-size: 16px;
   }
 }
-:root[data-ly-mode] {
- --background:var(--ly-bg);--foreground:var(--ly-fg);--muted-foreground:var(--ly-sub);
- --primary:var(--ly-accent);--primary-foreground:var(--ly-panel);
- --border:var(--ly-border);--card:var(--ly-panel);--secondary:var(--ly-soft);--gold-accent:var(--ly-accent)
+
+@media (max-width: 1023px) {
+  header button {
+    min-block-size: 44px;
+  }
+  #cut-search {
+    font-size: 16px;
+  }
 }
-header button:focus-visible,header a:focus-visible{outline:2px solid var(--ly-accent);outline-offset:2px}
-@media(max-width:1023px){header button{min-height:44px}#cut-search{font-size:16px}}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-sheen,
+  .flip-face,
+  .flip-back {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .pass-card-shell,
+  .lilyco-modal-shell,
+  header button,
+  header a {
+    border: 1px solid CanvasText;
+  }
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
