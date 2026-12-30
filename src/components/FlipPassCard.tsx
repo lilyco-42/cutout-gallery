@@ -132,10 +132,10 @@ export function FlipPassCard({
               aria-hidden="true"
             />
             <div className="min-w-0 leading-tight">
-              <div className="truncate text-[9px] font-semibold tracking-[0.16em] text-[var(--gold-accent)]">
+              <div className="truncate text-xs font-semibold tracking-[0.16em] text-[var(--gold-accent)]">
                 {tier.tierMark}
               </div>
-              <div className="truncate font-mono text-[10.5px] font-semibold tracking-wider text-[var(--muted-foreground)]">
+              <div className="truncate font-mono text-xs font-semibold tracking-wider text-[var(--muted-foreground)]">
                 {card.serial_no}
               </div>
             </div>
@@ -144,7 +144,7 @@ export function FlipPassCard({
             <button
               type="button"
               onClick={() => onToggleCompare(card.id)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold transition ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold transition ${
                 compared
                   ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]"
                   : "border-[var(--border)] bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -157,7 +157,7 @@ export function FlipPassCard({
             <button
               type="button"
               onClick={() => setFlipped(true)}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)]"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)]"
               title="翻转查看背面详细参数"
             >
               <RotateCw className="h-3 w-3" />
@@ -195,11 +195,11 @@ export function FlipPassCard({
           />
           <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-center justify-between gap-1.5">
             <span
-              className={`truncate rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold backdrop-blur-md ${tier.badge} bg-black/70`}
+              className={`truncate rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold backdrop-blur-md ${tier.badge} bg-black/70`}
             >
               {card.model_id} · {timeText}
             </span>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-[10px] font-medium text-white/95 backdrop-blur-md">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-xs font-medium text-white/95 backdrop-blur-md">
               <Wifi className="h-2.5 w-2.5 rotate-90 opacity-70" />
               翻面 ↻
             </span>
@@ -212,7 +212,7 @@ export function FlipPassCard({
             <h3 className="m-0 line-clamp-1 text-[14px] font-semibold text-[var(--foreground)]">
               {card.title}
             </h3>
-            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--muted-foreground)]">
+            <div className="mt-0.5 flex items-center gap-1 text-xs text-[var(--muted-foreground)]">
               <Smartphone className="h-3 w-3 shrink-0" />
               <span className="truncate">{card.device_model}</span>
             </div>
@@ -220,7 +220,7 @@ export function FlipPassCard({
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/35 bg-gradient-to-br from-[#141417] to-[#1f1d18] text-[10px] font-bold text-[#E6C875]">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/35 bg-gradient-to-br from-[#141417] to-[#1f1d18] text-xs font-bold text-[#E6C875]">
                 {initials}
               </div>
               <span className="truncate text-xs font-medium text-[var(--muted-foreground)]">
@@ -280,7 +280,7 @@ export function FlipPassCard({
       >
         <div className="overflow-y-auto">
           <div className="flex items-center justify-between bg-gradient-to-r from-[#141417] via-[#0B0B0D] to-[#1A1815] px-3.5 py-2.5 text-[#F5F5F7]">
-            <div className="flex items-center gap-1.5 font-mono text-[11px] tracking-wider text-[#E6C875]">
+            <div className="flex items-center gap-1.5 font-mono text-xs tracking-wider text-[#E6C875]">
               <Cpu className="h-3.5 w-3.5" />
               <span>L42 · {card.serial_no}</span>
             </div>
@@ -288,7 +288,7 @@ export function FlipPassCard({
               <button
                 type="button"
                 onClick={() => onToggleCompare(card.id)}
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                   compared ? "bg-[#E6C875] text-[#141417]" : "bg-white/15 text-white"
                 }`}
               >
@@ -298,7 +298,7 @@ export function FlipPassCard({
               <button
                 type="button"
                 onClick={() => setFlipped(false)}
-                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10.5px] font-medium text-white transition hover:bg-white/25"
+                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white transition hover:bg-white/25"
               >
                 <RotateCw className="h-3 w-3" />
                 正面
@@ -308,7 +308,7 @@ export function FlipPassCard({
 
           <div className="flex flex-col gap-2.5 p-3.5">
             <div>
-              <div className="text-[10.5px] font-semibold text-[var(--muted-foreground)]">
+              <div className="text-xs font-semibold text-[var(--muted-foreground)]">
                 BY {card.author_name} · {new Date(card.created_at).toLocaleDateString("zh-CN")}
               </div>
               <h4 className="mt-0.5 text-[14.5px] font-bold text-[var(--foreground)]">
@@ -319,13 +319,13 @@ export function FlipPassCard({
             {/* 2×2 核心跑分参数格：模型 / 机型 / 耗时 / 分辨率 */}
             <div className="grid grid-cols-2 gap-1.5">
               <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary)]/60 px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--muted-foreground)]">推理模型</div>
+                <div className="text-xs text-[var(--muted-foreground)]">推理模型</div>
                 <div className="truncate font-mono text-xs font-bold text-[var(--primary)]">
                   {card.model_id}
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary)]/60 px-2.5 py-1.5">
-                <div className="flex items-center gap-1 text-[10px] text-[var(--muted-foreground)]">
+                <div className="flex items-center gap-1 text-xs text-[var(--muted-foreground)]">
                   <Timer className="h-2.5 w-2.5" />
                   实测耗时
                 </div>
@@ -334,20 +334,20 @@ export function FlipPassCard({
                 </div>
               </div>
               <div className="col-span-2 rounded-lg border border-[var(--border)] bg-[var(--secondary)]/60 px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--muted-foreground)]">实测机型 / 平台</div>
+                <div className="text-xs text-[var(--muted-foreground)]">实测机型 / 平台</div>
                 <div className="truncate text-xs font-semibold text-[var(--foreground)]">
                   {card.device_model}
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary)]/60 px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--muted-foreground)]">输出分辨率</div>
+                <div className="text-xs text-[var(--muted-foreground)]">输出分辨率</div>
                 <div className="truncate font-mono text-xs font-semibold text-[var(--foreground)]">
                   {card.resolution}
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary)]/60 px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--muted-foreground)]">抠图参数</div>
-                <div className="truncate font-mono text-[11px] font-semibold text-[var(--foreground)]">
+                <div className="text-xs text-[var(--muted-foreground)]">抠图参数</div>
+                <div className="truncate font-mono text-xs font-semibold text-[var(--foreground)]">
                   {p.bg_hex === "transparent" ? "透明" : p.bg_hex}
                   {p.square ? " · 1:1" : ""}
                   {p.fg_ratio_pct ? ` · 主体${p.fg_ratio_pct}%` : ""}
@@ -356,7 +356,7 @@ export function FlipPassCard({
             </div>
 
             {/* 详细参数胶囊 */}
-            <div className="flex flex-wrap gap-1 text-[10.5px]">
+            <div className="flex flex-wrap gap-1 text-xs">
               <span className="rounded bg-[var(--secondary)] px-1.5 py-0.5 font-mono text-[var(--muted-foreground)]">
                 mode:{p.mode}
               </span>
@@ -395,7 +395,7 @@ export function FlipPassCard({
                       onSelectTag(t);
                       setFlipped(false);
                     }}
-                    className="rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--primary)] transition hover:border-[var(--primary)]"
+                    className="rounded-full border border-[var(--border)] bg-[var(--secondary)] px-2 py-0.5 text-xs font-medium text-[var(--primary)] transition hover:border-[var(--primary)]"
                   >
                     #{t}
                   </button>
@@ -410,7 +410,7 @@ export function FlipPassCard({
           <button
             type="button"
             onClick={() => onLike(card.id)}
-            className={`flex flex-col items-center justify-center rounded-lg py-1.5 text-[11px] font-semibold transition ${
+            className={`flex flex-col items-center justify-center rounded-lg py-1.5 text-xs font-semibold transition ${
               card.liked
                 ? "bg-rose-500/15 text-[var(--rose)]"
                 : "bg-[var(--secondary)] text-[var(--foreground)]"
@@ -422,7 +422,7 @@ export function FlipPassCard({
           <button
             type="button"
             onClick={() => onBookmark(card.id)}
-            className={`flex flex-col items-center justify-center rounded-lg py-1.5 text-[11px] font-semibold transition ${
+            className={`flex flex-col items-center justify-center rounded-lg py-1.5 text-xs font-semibold transition ${
               card.bookmarked
                 ? "bg-amber-500/15 text-[var(--amber)]"
                 : "bg-[var(--secondary)] text-[var(--foreground)]"
@@ -434,7 +434,7 @@ export function FlipPassCard({
           <button
             type="button"
             onClick={() => onOpenComments(card)}
-            className="flex flex-col items-center justify-center rounded-lg bg-[var(--secondary)] py-1.5 text-[11px] font-semibold text-[var(--foreground)]"
+            className="flex flex-col items-center justify-center rounded-lg bg-[var(--secondary)] py-1.5 text-xs font-semibold text-[var(--foreground)]"
           >
             <MessageCircle className="mb-0.5 h-3.5 w-3.5" />
             评论({card.comments_count})
@@ -442,7 +442,7 @@ export function FlipPassCard({
           <a
             href={card.image_url}
             download={`${card.serial_no}.png`}
-            className="flex flex-col items-center justify-center rounded-lg bg-[var(--primary)] py-1.5 text-[11px] font-semibold text-[var(--primary-foreground)] no-underline"
+            className="flex flex-col items-center justify-center rounded-lg bg-[var(--primary)] py-1.5 text-xs font-semibold text-[var(--primary-foreground)] no-underline"
           >
             <Download className="mb-0.5 h-3.5 w-3.5" />
             原图

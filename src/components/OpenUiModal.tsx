@@ -128,11 +128,11 @@ export function OpenUiModal({ open, onClose }: OpenUiModalProps) {
                 <h2 className="m-0 truncate text-sm font-bold text-[var(--foreground)] sm:text-base">
                   OpenUI 组件实时展示
                 </h2>
-                <span className="hidden rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#E6C875] sm:inline">
+                <span className="hidden rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/15 px-2 py-0.5 font-mono text-xs font-semibold text-[#E6C875] sm:inline">
                   {data?.protocol || "openui-lang/0.1"}
                 </span>
               </div>
-              <p className="m-0 truncate text-[11px] text-[var(--muted-foreground)]">
+              <p className="m-0 truncate text-xs text-[var(--muted-foreground)]">
                 实时解析 /api/openui 协议并映射至 @lyco-team/lilyco-ui 组件树
               </p>
             </div>
@@ -187,7 +187,7 @@ export function OpenUiModal({ open, onClose }: OpenUiModalProps) {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] font-mono">
+          <div className="flex items-center gap-2 text-xs font-mono">
             <a
               href="/docs"
               target="_blank"
@@ -224,7 +224,7 @@ export function OpenUiModal({ open, onClose }: OpenUiModalProps) {
               {/* Rendered MetricRow */}
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--secondary)]/60 p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                     作品卡数
                   </div>
                   <div className="mt-1 font-mono text-lg font-bold text-[var(--foreground)]">
@@ -232,7 +232,7 @@ export function OpenUiModal({ open, onClose }: OpenUiModalProps) {
                   </div>
                 </div>
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--secondary)]/60 p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                     累计点赞
                   </div>
                   <div className="mt-1 font-mono text-lg font-bold text-[var(--gold-accent)]">
@@ -240,7 +240,7 @@ export function OpenUiModal({ open, onClose }: OpenUiModalProps) {
                   </div>
                 </div>
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--secondary)]/60 p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                     UI 套件
                   </div>
                   <div className="mt-1 truncate font-mono text-xs font-bold text-[var(--foreground)] sm:text-sm">
@@ -260,7 +260,7 @@ export function OpenUiModal({ open, onClose }: OpenUiModalProps) {
                       aria-hidden="true"
                       className="animate-card-sheen pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-[#D4AF37]/12 to-transparent"
                     />
-                    <div className="relative flex items-center justify-between gap-2 text-[10px]">
+                    <div className="relative flex items-center justify-between gap-2 text-xs">
                       <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#E6C875]">
                         <Sparkles className="h-3 w-3" />
                         {card.serial}
@@ -281,7 +281,7 @@ export function OpenUiModal({ open, onClose }: OpenUiModalProps) {
                     </div>
                     <div className="relative">
                       <div className="truncate text-xs font-bold">{card.title}</div>
-                      <div className="mt-1 flex items-center justify-between text-[10px] text-[#F5F5F7]/65">
+                      <div className="mt-1 flex items-center justify-between text-xs text-[#F5F5F7]/65">
                         <span className="truncate">BY {card.holder}</span>
                         <span className="shrink-0 font-mono">♥ {card.likes}</span>
                       </div>
@@ -295,7 +295,7 @@ export function OpenUiModal({ open, onClose }: OpenUiModalProps) {
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)]"
+                className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)]"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? "已复制" : "复制源码"}

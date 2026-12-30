@@ -174,7 +174,7 @@ export function AuthModal({ open, lilycoLogin, onClose, onSuccess }: AuthModalPr
         {lilycoLogin && (
           <div className="mb-4 rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-br from-[#141417] via-[#0B0B0D] to-[#1A1815] p-4 text-[#F5F5F7] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.75)]">
             <div className="mb-2 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-[#E6C875]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/15 px-2.5 py-0.5 text-xs font-semibold tracking-[0.14em] text-[#E6C875]">
                 <Sparkles className="h-3 w-3" />
                 RECOMMENDED · SSO
               </span>
@@ -182,7 +182,7 @@ export function AuthModal({ open, lilycoLogin, onClose, onSuccess }: AuthModalPr
                 href="https://lilyco42.top/account/"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-0.5 text-[11px] text-[#E6C875]/80 transition hover:text-[#E6C875]"
+                className="inline-flex items-center gap-0.5 text-xs text-[#E6C875]/80 transition hover:text-[#E6C875]"
               >
                 账户中心
                 <ArrowUpRight className="h-3 w-3" />

@@ -220,6 +220,133 @@ app.get("/openui", async (c) => {
 
 app.route("/auth", createMojiAuthRoutes());
 
+async function ensureMembershipTables(db: D1Database) {
+  await db.batch([
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS cutout_memberships (
+        user_id TEXT PRIMARY KEY,
+        tier TEXT NOT NULL DEFAULT 'pro',
+        expires_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS cutout_receipt_claims (
+        order_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        sku TEXT NOT NULL,
+        claimed_at INTEGER NOT NULL
+      )`,
+    ),
+  ]);
+}
+
+app.get("/membership", async (c) => {
+  const user = await getMojiUser(c.env, c.req.header("Cookie"));
+  if (!user) {
+    return c.json({
+      ok: true,
+      active: false,
+      tier: "free",
+      expires_at: 0,
+      upgrade_url: "https://lilyco42.top/#/memberships?sku=cutout_pro",
+    });
+  }
+  await ensureMembershipTables(c.env.DB);
+  const row = await c.env.DB.prepare(
+    "SELECT tier, expires_at FROM cutout_memberships WHERE user_id = ?",
+  )
+    .bind(user.id)
+    .first<{ tier: string; expires_at: number }>();
+  const nowSec = Math.floor(Date.now() / 1000);
+  const active = Boolean(row && Number(row.expires_at) > nowSec);
+  return c.json({
+    ok: true,
+    active,
+    tier: active ? row!.tier : "free",
+    expires_at: active ? Number(row!.expires_at) : 0,
+    upgrade_url: "https://lilyco42.top/#/memberships?sku=cutout_pro",
+  });
+});
+
+app.post("/membership/claim", async (c) => {
+  const user = await getMojiUser(c.env, c.req.header("Cookie"));
+  if (!user) return c.json({ ok: false, message: "请先登录账号后再激活 Pro 会员" }, 401);
+  const body = (await c.req.json().catch(() => null)) as { receipt?: string } | null;
+  const receipt = String(body?.receipt ?? "").trim();
+  if (!receipt) return c.json({ ok: false, message: "缺少核销凭证" }, 400);
+
+  const verifyRes = await fetch("https://lilyco42.top/api/v1/ecosystem/receipt/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": "cutout-gallery/1.0" },
+    body: JSON.stringify({ receipt, product: "cutout" }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const verified = (await verifyRes.json().catch(() => null)) as {
+    ok?: boolean;
+    message?: string;
+    data?: { order_id: string; sku: string; tier: string; duration_days: number };
+  } | null;
+  if (!verifyRes.ok || !verified?.ok || !verified.data) {
+    return c.json(
+      { ok: false, message: verified?.message || "核销凭证验证失败" },
+      verifyRes.status === 410 ? 410 : 400,
+    );
+  }
+
+  await ensureMembershipTables(c.env.DB);
+  const { order_id: orderId, sku, tier, duration_days: days } = verified.data;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const existingClaim = await c.env.DB.prepare(
+    "SELECT user_id FROM cutout_receipt_claims WHERE order_id = ?",
+  )
+    .bind(orderId)
+    .first<{ user_id: string }>();
+  if (existingClaim) {
+    if (existingClaim.user_id !== user.id) {
+      return c.json({ ok: false, message: "该核销凭证已被其他账号使用" }, 409);
+    }
+    const cur = await c.env.DB.prepare(
+      "SELECT tier, expires_at FROM cutout_memberships WHERE user_id = ?",
+    )
+      .bind(user.id)
+      .first<{ tier: string; expires_at: number }>();
+    return c.json({
+      ok: true,
+      already_claimed: true,
+      active: Boolean(cur && Number(cur.expires_at) > nowSec),
+      tier: cur?.tier || tier,
+      expires_at: Number(cur?.expires_at || 0),
+    });
+  }
+
+  const currentMem = await c.env.DB.prepare(
+    "SELECT expires_at FROM cutout_memberships WHERE user_id = ?",
+  )
+    .bind(user.id)
+    .first<{ expires_at: number }>();
+  const baseTime = Math.max(nowSec, Number(currentMem?.expires_at ?? 0));
+  const nextExpire = baseTime + Math.max(1, Number(days || 30)) * 86400;
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      "INSERT INTO cutout_receipt_claims (order_id, user_id, sku, claimed_at) VALUES (?, ?, ?, ?)",
+    ).bind(orderId, user.id, sku, nowSec),
+    c.env.DB.prepare(
+      `INSERT INTO cutout_memberships (user_id, tier, expires_at, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET tier = excluded.tier, expires_at = excluded.expires_at, updated_at = excluded.updated_at`,
+    ).bind(user.id, tier || "pro", nextExpire, nowSec),
+  ]);
+
+  return c.json({
+    ok: true,
+    active: true,
+    tier: tier || "pro",
+    expires_at: nextExpire,
+  });
+});
+
 app.get("/cards", async (c) => {
   const q = (c.req.query("q") || "").trim().toLowerCase();
   const tag = (c.req.query("tag") || "").trim();

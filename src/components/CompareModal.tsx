@@ -98,7 +98,7 @@ export function CompareModal({ cards, open, onClose, onRemove }: CompareModalPro
                   </div>
                   <div className="flex items-center justify-between px-3 py-2">
                     <span className="text-[var(--muted-foreground)]">算法参数</span>
-                    <span className="font-mono text-[11px]">
+                    <span className="font-mono text-xs">
                       {p.mode}
                       {typeof p.tolerance === "number" ? ` / tol:${p.tolerance}` : ""}
                       {typeof p.feather === "number" ? ` / f:${p.feather}` : ""}

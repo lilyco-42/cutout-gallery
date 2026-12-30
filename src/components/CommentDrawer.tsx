@@ -54,7 +54,7 @@ export function CommentDrawer({
         <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
           <div className="min-w-0">
             <div className="truncate text-sm font-bold">{card.title}</div>
-            <div className="font-mono text-[11px] text-[var(--muted-foreground)]">
+            <div className="font-mono text-xs text-[var(--muted-foreground)]">
               {card.serial_no} · {card.model_id} · 评论区
             </div>
           </div>
@@ -80,7 +80,7 @@ export function CommentDrawer({
               >
                 <div className="mb-1 flex items-center justify-between text-xs">
                   <strong className="text-[var(--foreground)]">{c.author_name}</strong>
-                  <span className="text-[10.5px] text-[var(--muted-foreground)]">
+                  <span className="text-xs text-[var(--muted-foreground)]">
                     {new Date(c.created_at).toLocaleString("zh-CN")}
                   </span>
                 </div>
@@ -95,7 +95,7 @@ export function CommentDrawer({
             onSubmit={handleSubmit}
             className="flex flex-col gap-2 border-t border-[var(--border)] p-3.5"
           >
-            <div className="text-[11px] text-[var(--muted-foreground)]">
+            <div className="text-xs text-[var(--muted-foreground)]">
               以 <strong className="text-[var(--foreground)]">@{currentUser.username}</strong> 发表评论
             </div>
             <div className="flex gap-2">

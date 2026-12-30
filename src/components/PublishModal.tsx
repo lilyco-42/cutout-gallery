@@ -220,7 +220,7 @@ export function PublishModal({
                     key={b.id}
                     type="button"
                     onClick={() => setBackdrop(b.id)}
-                    className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold ${
+                    className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${
                       backdrop === b.id
                         ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
                         : "border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]"
